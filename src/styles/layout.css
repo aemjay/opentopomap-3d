@@ -1,7 +1,11 @@
 .app-shell {
-  position: relative;
-  width: 100vw;
-  height: 100vh;
+  position: fixed;
+  top: var(--app-offset-top, 0px);
+  left: 0;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  height: var(--app-height, 100dvh);
   overflow: hidden;
 }
 
@@ -70,9 +74,9 @@
 /* Floating Topbar */
 .hud-topbar {
   position: absolute;
-  top: 14px;
-  left: 14px;
-  right: 14px;
+  top: calc(14px + var(--safe-top));
+  left: calc(14px + var(--safe-left));
+  right: calc(14px + var(--safe-right));
   z-index: 20;
   display: flex;
   align-items: flex-start;
@@ -115,9 +119,9 @@
 /* Right Collapsible Studio Panel */
 .studio-panel {
   position: absolute;
-  top: 70px;
-  right: 14px;
-  bottom: 190px;
+  top: calc(70px + var(--safe-top));
+  right: calc(14px + var(--safe-right));
+  bottom: calc(190px + var(--safe-bottom));
   z-index: 18;
   width: 304px;
   border-radius: var(--radius-lg);
@@ -137,15 +141,15 @@
 /* Bottom-Left Telemetry + Attribution */
 .hud-bottom-left {
   position: absolute;
-  left: 14px;
-  bottom: 14px;
+  left: calc(14px + var(--safe-left));
+  bottom: calc(14px + var(--safe-bottom));
   z-index: 16;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 7px;
   pointer-events: none;
-  max-width: calc(100vw - 140px);
+  max-width: calc(100% - 140px);
 }
 
 .attribution-row {
@@ -159,8 +163,8 @@
 /* Bottom-Right Compass + Zoom */
 .nav-cluster {
   position: absolute;
-  right: 14px;
-  bottom: 14px;
+  right: calc(14px + var(--safe-right));
+  bottom: calc(14px + var(--safe-bottom));
   z-index: 16;
   display: flex;
   flex-direction: column;
@@ -172,11 +176,11 @@
 /* Bottom-Left Elevation Profile Drawer (docked cleanly above telemetry & clear of studio panel) */
 .elevation-drawer {
   position: absolute;
-  left: 14px;
-  bottom: 98px;
+  left: calc(14px + var(--safe-left));
+  bottom: calc(98px + var(--safe-bottom));
   transform: none;
   z-index: 22;
-  width: min(680px, calc(100vw - 348px));
+  width: min(680px, calc(100% - 348px));
   min-width: 340px;
   border-radius: var(--radius-lg);
   padding: 10px 14px 10px;
@@ -188,7 +192,7 @@
 }
 
 body.is-studio-collapsed .elevation-drawer {
-  width: min(760px, calc(100vw - 92px));
+  width: min(760px, calc(100% - 92px));
 }
 
 .elevation-drawer.is-minimized .elevation-canvas-wrap {
@@ -198,7 +202,7 @@ body.is-studio-collapsed .elevation-drawer {
 /* Draw Mode Banner */
 .draw-banner {
   position: absolute;
-  top: 68px;
+  top: calc(68px + var(--safe-top));
   left: 50%;
   transform: translateX(-50%);
   z-index: 21;
@@ -213,8 +217,8 @@ body.is-studio-collapsed .elevation-drawer {
 /* Toast Container */
 .toast-container {
   position: absolute;
-  top: 68px;
-  left: 14px;
+  top: calc(68px + var(--safe-top));
+  left: calc(14px + var(--safe-left));
   z-index: 30;
   display: flex;
   flex-direction: column;
@@ -253,15 +257,16 @@ body.is-studio-collapsed .elevation-drawer {
   }
 
   .elevation-drawer {
-    width: calc(100vw - 344px);
+    width: calc(100% - 344px);
   }
 }
 
 @media (max-width: 640px) {
   .hud-topbar {
-    top: 10px;
-    left: 10px;
-    right: 10px;
+    top: calc(10px + var(--safe-top));
+    left: calc(10px + var(--safe-left));
+    right: calc(10px + var(--safe-right));
+    gap: 6px;
   }
 
   .brand-search-card {
@@ -276,42 +281,45 @@ body.is-studio-collapsed .elevation-drawer {
 
   .studio-panel {
     top: auto;
-    left: 10px;
-    right: 10px;
-    bottom: 10px;
+    left: calc(10px + var(--safe-left));
+    right: calc(10px + var(--safe-right));
+    bottom: calc(10px + var(--safe-bottom));
     width: auto;
-    max-height: 62vh;
+    max-height: min(62dvh, calc(var(--app-height, 100dvh) - 120px));
   }
 
   .studio-panel.is-collapsed {
-    transform: translateY(calc(100% + 20px));
+    transform: translateY(calc(100% + 24px));
   }
 
   .hud-bottom-left {
-    left: 10px;
-    bottom: 10px;
-    max-width: calc(100vw - 82px);
+    left: calc(10px + var(--safe-left));
+    bottom: calc(10px + var(--safe-bottom));
+    max-width: calc(100% - 62px);
+    gap: 5px;
   }
 
   .nav-cluster {
-    right: 10px;
-    bottom: 10px;
+    right: calc(10px + var(--safe-right));
+    bottom: calc(10px + var(--safe-bottom));
+    gap: 6px;
   }
 
   .elevation-drawer,
   body.is-studio-collapsed .elevation-drawer {
-    left: 10px;
-    right: 68px;
-    bottom: 102px;
+    left: calc(10px + var(--safe-left));
+    right: calc(54px + var(--safe-right));
+    bottom: calc(96px + var(--safe-bottom));
     width: auto;
     min-width: 0;
+    padding: 8px 10px;
   }
 
   .draw-banner {
     top: auto;
-    bottom: 112px;
-    left: 10px;
-    right: 10px;
+    bottom: calc(102px + var(--safe-bottom));
+    left: calc(10px + var(--safe-left));
+    right: calc(54px + var(--safe-right));
     transform: none;
     border-radius: var(--radius-md);
     flex-wrap: wrap;

@@ -846,6 +846,32 @@ const appApi = {
 const controls = setupControls(appApi);
 controls.setActivePresetChip(hashCamera ? null : initialPreset.id);
 
+function syncViewportHeight() {
+  const vv = window.visualViewport;
+  const activeTag = document.activeElement?.tagName;
+  const isInputFocused = activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT';
+  const isPinchZoomed = vv && Math.abs(vv.scale - 1) >= 0.02;
+
+  if (isInputFocused || isPinchZoomed) {
+    return;
+  }
+
+  const height = vv ? Math.min(window.innerHeight, vv.height) : window.innerHeight;
+  const offsetTop = vv ? Math.max(0, Math.round(vv.offsetTop)) : 0;
+
+  document.documentElement.style.setProperty('--app-height', `${Math.round(height)}px`);
+  document.documentElement.style.setProperty('--app-offset-top', `${offsetTop}px`);
+
+  if (typeof map.resize === 'function') {
+    map.resize();
+  }
+}
+
+syncViewportHeight();
+window.addEventListener('resize', syncViewportHeight, { passive: true });
+window.visualViewport?.addEventListener('resize', syncViewportHeight, { passive: true });
+window.visualViewport?.addEventListener('scroll', syncViewportHeight, { passive: true });
+
 // Stop orbit/flyover immediately on manual pointer or wheel interaction
 const mapCanvasContainer = map.getCanvasContainer();
 ['mousedown', 'touchstart', 'wheel'].forEach((evtName) => {
