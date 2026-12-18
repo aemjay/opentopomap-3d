@@ -1,8 +1,16 @@
 import 'maplibre-gl/dist/maplibre-gl.css';
 import maplibregl from 'maplibre-gl';
+import mlcontour from 'maplibre-contour';
 
 import { ALPINE_PRESETS } from './data/presets.js';
 import { SAMPLE_TOURS, LIGHTING_PRESETS } from './data/sampleTours.js';
+import {
+  OTM_VECTOR_GROUND_LAYERS,
+  OTM_VECTOR_GROUND_LAYER_IDS,
+  OTM_VECTOR_OVERLAY_LAYERS,
+  OTM_VECTOR_OVERLAY_LAYER_IDS,
+  OTM_VECTOR_TRANSLATABLE_LAYERS,
+} from './data/otmVectorLayers.js';
 import {
   computeBearing,
   densifyAndSampleRoute,
@@ -32,10 +40,12 @@ function parseCameraHash() {
 
 const initialPreset = ALPINE_PRESETS[0];
 const hashCamera = parseCameraHash();
+const urlStyleParam = new URLSearchParams(window.location.search).get('style');
 
 const state = {
-  basemap: 'otm',
+  basemap: urlStyleParam === 'vector' ? 'otm-vector' : 'otm',
   topoOpacity: 0.58,
+  vectorLang: 'de',
   exaggeration: 1.2,
   terrainEnabled: true,
   globeEnabled: false,
@@ -434,6 +444,60 @@ function updateTelemetryAt(lngLat) {
   });
 }
 
+let vectorInitialized = false;
+function ensureVectorInitialized() {
+  if (vectorInitialized) return;
+  vectorInitialized = true;
+
+  const contourDemSource = new mlcontour.DemSource({
+    url: 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png',
+    encoding: 'terrarium',
+    maxzoom: 15,
+    worker: true,
+    cacheSize: 100,
+    timeoutMs: 10000,
+  });
+  contourDemSource.setupMaplibre(maplibregl);
+
+  map.setGlyphs('https://fonts.undpgeohub.org/fonts/{fontstack}/{range}.pbf');
+  map.setSprite('https://opentopomap.org/vector/otm_sprite');
+
+  map.addSource('opentopomap-vector', {
+    type: 'vector',
+    tiles: ['https://opentopomap.org/otm/{z}/{x}/{y}.pbf'],
+    maxzoom: 14,
+  });
+
+  map.addSource('contour-source', {
+    type: 'vector',
+    tiles: [
+      contourDemSource.contourProtocolUrl({
+        multiplier: 1,
+        thresholds: {
+          11: [100, 500],
+          12: [50, 250],
+          13: [25, 100],
+          14: [20, 100],
+          15: [10, 50],
+        },
+        contourLayer: 'contours',
+        elevationKey: 'ele',
+        levelKey: 'level',
+        extent: 4096,
+        buffer: 1,
+      }),
+    ],
+    maxzoom: 15,
+  });
+
+  for (const layer of OTM_VECTOR_GROUND_LAYERS) {
+    map.addLayer(layer, 'satellite-layer');
+  }
+  for (const layer of OTM_VECTOR_OVERLAY_LAYERS) {
+    map.addLayer(layer, 'route-casing');
+  }
+}
+
 const appApi = {
   showToast,
 
@@ -503,30 +567,77 @@ const appApi = {
 
   setBasemapMode(mode) {
     state.basemap = mode;
+    controls.syncBasemapUI(mode);
+
+    if (!map.getLayer('satellite-layer')) {
+      map.once('load', () => this.setBasemapMode(mode));
+      return;
+    }
+
     const vis = (layerId, visible) => {
       if (map.getLayer(layerId)) {
         map.setLayoutProperty(layerId, 'visibility', visible ? 'visible' : 'none');
       }
+    };
+    const setGroupVis = (ids, visible) => {
+      if (!vectorInitialized && !visible) return;
+      for (const id of ids) vis(id, visible);
     };
 
     if (mode === 'otm') {
       vis('otm-layer', true);
       vis('satellite-layer', false);
       vis('osm-layer', false);
+      setGroupVis(OTM_VECTOR_GROUND_LAYER_IDS, false);
+      setGroupVis(OTM_VECTOR_OVERLAY_LAYER_IDS, false);
       map.setPaintProperty('otm-layer', 'raster-opacity', 1);
+    } else if (mode === 'otm-vector') {
+      ensureVectorInitialized();
+      vis('otm-layer', false);
+      vis('satellite-layer', false);
+      vis('osm-layer', false);
+      setGroupVis(OTM_VECTOR_GROUND_LAYER_IDS, true);
+      setGroupVis(OTM_VECTOR_OVERLAY_LAYER_IDS, true);
+      this.setVectorLanguage(state.vectorLang);
     } else if (mode === 'hybrid') {
       vis('satellite-layer', true);
       vis('otm-layer', true);
       vis('osm-layer', false);
+      setGroupVis(OTM_VECTOR_GROUND_LAYER_IDS, false);
+      setGroupVis(OTM_VECTOR_OVERLAY_LAYER_IDS, false);
       map.setPaintProperty('otm-layer', 'raster-opacity', state.topoOpacity);
+    } else if (mode === 'hybrid-vector') {
+      ensureVectorInitialized();
+      vis('satellite-layer', true);
+      vis('otm-layer', false);
+      vis('osm-layer', false);
+      setGroupVis(OTM_VECTOR_GROUND_LAYER_IDS, false);
+      setGroupVis(OTM_VECTOR_OVERLAY_LAYER_IDS, true);
+      this.setVectorLanguage(state.vectorLang);
     } else if (mode === 'satellite') {
       vis('satellite-layer', true);
       vis('otm-layer', false);
       vis('osm-layer', false);
+      setGroupVis(OTM_VECTOR_GROUND_LAYER_IDS, false);
+      setGroupVis(OTM_VECTOR_OVERLAY_LAYER_IDS, false);
     } else if (mode === 'osm') {
       vis('osm-layer', true);
       vis('otm-layer', false);
       vis('satellite-layer', false);
+      setGroupVis(OTM_VECTOR_GROUND_LAYER_IDS, false);
+      setGroupVis(OTM_VECTOR_OVERLAY_LAYER_IDS, false);
+    }
+  },
+
+  setVectorLanguage(lang) {
+    state.vectorLang = lang;
+    for (const { id, defaultTextField } of OTM_VECTOR_TRANSLATABLE_LAYERS) {
+      if (!map.getLayer(id)) continue;
+      if (lang === 'nn') {
+        map.setLayoutProperty(id, 'text-field', defaultTextField);
+      } else {
+        map.setLayoutProperty(id, 'text-field', ['coalesce', ['get', `name:${lang}`], ['get', 'name']]);
+      }
     }
   },
 
@@ -845,6 +956,7 @@ const appApi = {
 
 const controls = setupControls(appApi);
 controls.setActivePresetChip(hashCamera ? null : initialPreset.id);
+controls.syncBasemapUI(state.basemap);
 
 function syncViewportHeight() {
   const vv = window.visualViewport;
@@ -881,6 +993,9 @@ const mapCanvasContainer = map.getCanvasContainer();
 map.on('load', () => {
   map.setTerrain({ source: 'terrain-dem', exaggeration: state.exaggeration });
   appApi.applyLightingPreset('classic');
+  if (state.basemap !== 'otm') {
+    appApi.setBasemapMode(state.basemap);
+  }
 
   for (const preset of ALPINE_PRESETS) {
     createPeakMarker(preset);

@@ -8,7 +8,7 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect width='24' height='24' rx='6' fill='%23256448'/%3E%3Cpath d='M4 18L10 8L14 14L17 10L20 18H4Z' stroke='white' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
   <link rel="stylesheet" href="/src/styles/tokens.css" />
   <link rel="stylesheet" href="/src/styles/layout.css" />
   <link rel="stylesheet" href="/src/styles/components.css" />
@@ -139,11 +139,19 @@
         <!-- Section 1: Kartenebene -->
         <section class="studio-section">
           <h3 class="section-heading">Kartenebene &amp; Hybrid</h3>
+
+          <div id="render-mode-group" class="segmented-grid" role="group" aria-label="Karten-Render-Modus">
+            <button id="mode-raster-btn" type="button" class="seg-btn seg-btn--active" data-render-mode="raster">Raster (Standard)</button>
+            <button id="mode-vector-btn" type="button" class="seg-btn" data-render-mode="vector">Vektor (Beta)</button>
+          </div>
+
           <div class="field-group">
             <label for="basemap-select" class="field-label">Kartenstil</label>
             <select id="basemap-select" class="select-input">
-              <option value="otm">OpenTopoMap (Topographisch)</option>
-              <option value="hybrid">Hybrid: Luftbild + Topo-Linien</option>
+              <option value="otm">OpenTopoMap Raster (Weltweit)</option>
+              <option value="otm-vector">OpenTopoMap Vektor (Beta · Europa)</option>
+              <option value="hybrid">Hybrid: Luftbild + Raster-Topo</option>
+              <option value="hybrid-vector">Hybrid: Luftbild + Vektor-Linien</option>
               <option value="satellite">Satelliten-Luftbild (Esri)</option>
               <option value="osm">OpenStreetMap Standard</option>
             </select>
@@ -163,6 +171,20 @@
               value="58"
               class="range-slider"
             />
+          </div>
+
+          <div id="vector-options-row" class="field-group hidden">
+            <label for="vector-lang-select" class="field-label">Kartenbeschriftung (Vektor)</label>
+            <select id="vector-lang-select" class="select-input">
+              <option value="de" selected>Deutsch (de)</option>
+              <option value="nn">Lokalsprache</option>
+              <option value="en">Englisch (en)</option>
+              <option value="it">Italienisch (it)</option>
+              <option value="fr">Französisch (fr)</option>
+            </select>
+            <p class="field-hint">
+              Aufrechte 3D-Labels &amp; dynamische Höhenlinien · Vektordaten aktuell für Europa (weltweit Raster empfohlen).
+            </p>
           </div>
         </section>
 

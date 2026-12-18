@@ -13,10 +13,15 @@ export function setupControls(app) {
     studioCloseBtn: document.getElementById('studio-close-btn'),
     studioPanel: document.getElementById('studio-panel'),
 
+    modeRasterBtn: document.getElementById('mode-raster-btn'),
+    modeVectorBtn: document.getElementById('mode-vector-btn'),
     basemapSelect: document.getElementById('basemap-select'),
     topoOpacityRow: document.getElementById('topo-opacity-row'),
     topoOpacitySlider: document.getElementById('topo-opacity-slider'),
     topoOpacityValue: document.getElementById('topo-opacity-value'),
+    vectorOptionsRow: document.getElementById('vector-options-row'),
+    vectorLangSelect: document.getElementById('vector-lang-select'),
+    mapAttribution: document.getElementById('map-attribution'),
 
     exaggerationSlider: document.getElementById('exaggeration-slider'),
     exaggerationValue: document.getElementById('exaggeration-value'),
@@ -303,11 +308,49 @@ export function setupControls(app) {
     }
   });
 
-  // Basemap & Hybrid Opacity
-  els.basemapSelect.addEventListener('change', () => {
-    const mode = els.basemapSelect.value;
+  function syncBasemapUI(mode) {
+    const isVector = mode === 'otm-vector' || mode === 'hybrid-vector';
+    const isRasterTopo = mode === 'otm' || mode === 'hybrid';
+    els.basemapSelect.value = mode;
+    els.modeRasterBtn.classList.toggle('seg-btn--active', isRasterTopo);
+    els.modeVectorBtn.classList.toggle('seg-btn--active', isVector);
     els.topoOpacityRow.classList.toggle('hidden', mode !== 'hybrid');
-    app.setBasemapMode(mode);
+    els.vectorOptionsRow.classList.toggle('hidden', !isVector);
+
+    if (els.mapAttribution) {
+      if (isVector) {
+        els.mapAttribution.innerHTML =
+          'Kartendaten: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>-Mitwirkende | ' +
+          'Darstellung: © <a href="https://opentopomap.org/vector/" target="_blank" rel="noopener noreferrer">OpenTopoMap Vektor</a> | ' +
+          'DEM/Konturen: AWS Terrain (SRTM)';
+      } else {
+        els.mapAttribution.innerHTML =
+          'Kartendaten: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>-Mitwirkende, SRTM | ' +
+          'Darstellung: © <a href="https://opentopomap.org" target="_blank" rel="noopener noreferrer">OpenTopoMap</a> (CC-BY-SA) | ' +
+          'Relief: AWS Terrain';
+      }
+    }
+  }
+
+  // Basemap, Render Mode & Hybrid Opacity
+  els.modeRasterBtn.addEventListener('click', () => {
+    const cur = els.basemapSelect.value;
+    const next = cur === 'hybrid-vector' ? 'hybrid' : 'otm';
+    app.setBasemapMode(next);
+  });
+
+  els.modeVectorBtn.addEventListener('click', () => {
+    const cur = els.basemapSelect.value;
+    const next = cur === 'hybrid' ? 'hybrid-vector' : 'otm-vector';
+    app.setBasemapMode(next);
+  });
+
+  els.basemapSelect.addEventListener('change', () => {
+    app.setBasemapMode(els.basemapSelect.value);
+  });
+
+  els.vectorLangSelect.addEventListener('change', () => {
+    app.setVectorLanguage(els.vectorLangSelect.value);
   });
 
   els.topoOpacitySlider.addEventListener('input', () => {
@@ -463,6 +506,7 @@ export function setupControls(app) {
   return {
     els,
     setActivePresetChip,
+    syncBasemapUI,
     syncTerrainButtons(is3D) {
       els.toggle2d3dBtn.classList.toggle('ctrl-btn--active', is3D);
       els.toggle2d3dBtn.setAttribute('aria-pressed', String(is3D));
