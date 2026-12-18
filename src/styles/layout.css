@@ -1,0 +1,320 @@
+.app-shell {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.map-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.map-canvas-host {
+  width: 100%;
+  height: 100%;
+}
+
+.map-stage.is-drawing .maplibregl-canvas {
+  cursor: crosshair !important;
+}
+
+/* Loading veil fades gracefully once first terrain frame is ready */
+.map-loading-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 45%, hsla(208, 35%, 92%, 0.45), hsla(208, 25%, 80%, 0.72));
+  transition: opacity 420ms var(--ease-out), visibility 420ms var(--ease-out);
+}
+
+.map-loading-veil.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.loading-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--shadow-hud);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.loading-contour-icon {
+  width: 20px;
+  height: 20px;
+  color: var(--accent-pine);
+}
+
+/* Shared Glass Surface */
+.glass-panel {
+  background: var(--surface-glass);
+  backdrop-filter: blur(16px) saturate(135%);
+  -webkit-backdrop-filter: blur(16px) saturate(135%);
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--shadow-hud);
+}
+
+/* Floating Topbar */
+.hud-topbar {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  right: 14px;
+  z-index: 20;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.topbar-primary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: nowrap;
+  min-width: 0;
+  flex: 1 1 auto;
+  pointer-events: none;
+}
+
+.brand-search-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 10px 0 12px;
+  border-radius: var(--radius-md);
+  flex: 0 0 430px;
+  min-width: 280px;
+  pointer-events: auto;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  pointer-events: auto;
+}
+
+/* Right Collapsible Studio Panel */
+.studio-panel {
+  position: absolute;
+  top: 70px;
+  right: 14px;
+  bottom: 190px;
+  z-index: 18;
+  width: 304px;
+  border-radius: var(--radius-lg);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transition: transform 260ms var(--ease-out), opacity 220ms var(--ease-out);
+  pointer-events: auto;
+}
+
+.studio-panel.is-collapsed {
+  transform: translateX(calc(100% + 24px));
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Bottom-Left Telemetry + Attribution */
+.hud-bottom-left {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  z-index: 16;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  pointer-events: none;
+  max-width: calc(100vw - 140px);
+}
+
+.attribution-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  pointer-events: auto;
+}
+
+/* Bottom-Right Compass + Zoom */
+.nav-cluster {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 16;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+/* Bottom-Left Elevation Profile Drawer (docked cleanly above telemetry & clear of studio panel) */
+.elevation-drawer {
+  position: absolute;
+  left: 14px;
+  bottom: 98px;
+  transform: none;
+  z-index: 22;
+  width: min(680px, calc(100vw - 348px));
+  min-width: 340px;
+  border-radius: var(--radius-lg);
+  padding: 10px 14px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  pointer-events: auto;
+  transition: width 240ms var(--ease-out), transform 240ms var(--ease-out), opacity 200ms var(--ease-out);
+}
+
+body.is-studio-collapsed .elevation-drawer {
+  width: min(760px, calc(100vw - 92px));
+}
+
+.elevation-drawer.is-minimized .elevation-canvas-wrap {
+  display: none;
+}
+
+/* Draw Mode Banner */
+.draw-banner {
+  position: absolute;
+  top: 68px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 21;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 12px;
+  border-radius: var(--radius-pill);
+  pointer-events: auto;
+}
+
+/* Toast Container */
+.toast-container {
+  position: absolute;
+  top: 68px;
+  left: 14px;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: none;
+}
+
+/* Responsive adjustments */
+@media (max-width: 1040px) {
+  .brand-search-card {
+    flex: 0 1 360px;
+  }
+}
+
+@media (max-width: 860px) {
+  .hud-topbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .topbar-primary {
+    flex-wrap: wrap;
+  }
+
+  .brand-search-card {
+    flex: 1 1 100%;
+    min-width: 0;
+    margin-right: 174px;
+  }
+
+  .topbar-actions {
+    position: absolute;
+    top: 0;
+    right: 0;
+  }
+
+  .elevation-drawer {
+    width: calc(100vw - 344px);
+  }
+}
+
+@media (max-width: 640px) {
+  .hud-topbar {
+    top: 10px;
+    left: 10px;
+    right: 10px;
+  }
+
+  .brand-search-card {
+    margin-right: 0;
+    width: 100%;
+  }
+
+  .topbar-actions {
+    position: static;
+    justify-content: flex-end;
+  }
+
+  .studio-panel {
+    top: auto;
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    width: auto;
+    max-height: 62vh;
+  }
+
+  .studio-panel.is-collapsed {
+    transform: translateY(calc(100% + 20px));
+  }
+
+  .hud-bottom-left {
+    left: 10px;
+    bottom: 10px;
+    max-width: calc(100vw - 82px);
+  }
+
+  .nav-cluster {
+    right: 10px;
+    bottom: 10px;
+  }
+
+  .elevation-drawer,
+  body.is-studio-collapsed .elevation-drawer {
+    left: 10px;
+    right: 68px;
+    bottom: 102px;
+    width: auto;
+    min-width: 0;
+  }
+
+  .draw-banner {
+    top: auto;
+    bottom: 112px;
+    left: 10px;
+    right: 10px;
+    transform: none;
+    border-radius: var(--radius-md);
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+}

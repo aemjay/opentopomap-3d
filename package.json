@@ -1,0 +1,22 @@
+{
+  "name": "opentopomap-3d",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Interaktiver 3D-Geländeviewer für OpenTopoMap mit Höhendaten, Schummerung, Sonnenstand und GPX-Höhenprofil",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 5173",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 5173",
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "maplibre-gl": "5.24.2"
+  },
+  "devDependencies": {
+    "vite": "^6.2.0"
+  }
+}
