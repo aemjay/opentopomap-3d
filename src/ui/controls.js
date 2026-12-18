@@ -322,12 +322,12 @@ export function setupControls(app) {
         els.mapAttribution.innerHTML =
           'Kartendaten: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>-Mitwirkende | ' +
           'Darstellung: © <a href="https://opentopomap.org/vector/" target="_blank" rel="noopener noreferrer">OpenTopoMap Vektor</a> | ' +
-          'DEM/Konturen: AWS Terrain (SRTM)';
+          'Höhendaten/Konturen: © <a href="https://mapterhorn.com/attribution" target="_blank" rel="noopener noreferrer">Mapterhorn</a>';
       } else {
         els.mapAttribution.innerHTML =
           'Kartendaten: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>-Mitwirkende, SRTM | ' +
           'Darstellung: © <a href="https://opentopomap.org" target="_blank" rel="noopener noreferrer">OpenTopoMap</a> (CC-BY-SA) | ' +
-          'Relief: AWS Terrain';
+          'Höhendaten: © <a href="https://mapterhorn.com/attribution" target="_blank" rel="noopener noreferrer">Mapterhorn</a>';
       }
     }
   }

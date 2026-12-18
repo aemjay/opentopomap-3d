@@ -6,7 +6,7 @@ Interaktiver **3D-Geländeviewer für OpenTopoMap** auf Basis von **MapLibre GL 
 
 ## Funktionen
 
-- **Echtes 3D-Gelände & Schummerung:** Projiziert offizielle OpenTopoMap-Kacheln (`a/b/c.tile.opentopomap.org`, bis Zoom 17) auf hochauflösende AWS-Terrarium-Höhendaten (bis Zoom 15 mit Oversampling) über zwei getrennte `raster-dem`-Quellen für Geländemodell und kombinierte Hangschummerung.
+- **Echtes 3D-Gelände & Schummerung:** Projiziert offizielle OpenTopoMap-Kacheln (`a/b/c.tile.opentopomap.org`, bis Zoom 17) auf hochauflösende Mapterhorn-Höhendaten (`tiles.mapterhorn.com`, 512×512 WebP Terrarium, 30 m global Copernicus GLO-30 + nationale LiDAR-Daten bis Zoom 17 mit automatischem Sparse-Fallback) über zwei getrennte `raster-dem`-Quellen für Geländemodell und kombinierte Hangschummerung.
 - **Tageszeit- & Lichtstimmungen:** Voreinstellungen für *Klassisch NW*, *Morgen Ost*, *Mittag Süd* und *Alpenglühen* inklusive gekoppelter Himmels-/Horizont-Atmosphäre sowie Reglern für Sonnen-Azimut, Sonnenhöhe und Schummerungsstärke.
 - **Kartenmodi & Überhöhung:** Umschaltbar zwischen *OpenTopoMap*, *Hybrid* (Esri-Luftbild mit einstellbarer Topo-Deckkraft), *Satelliten-Luftbild* und *OpenStreetMap Standard* sowie stufenlose Höhenüberhöhung (`0.5×`–`3.0×`), 2D/3D-Wechsel und Globus-Projektion.
 - **OpenTopoMap Vektor (Beta):** Umschalter *Raster (Standard)* / *Vektor (Beta)* im Studio-Panel bzw. per `?style=vector`. Nutzt die offiziellen [OpenTopoMap-Vektorkacheln](https://opentopomap.org/vector/) (`otm_layers.json`, für 3D mit zusätzlichen Mindestzoomstufen entschärft), dynamische Höhenlinien via `maplibre-contour`, aufrechte Beschriftungen im 3D-Kippwinkel, wählbare Beschriftungssprache (DE/EN/IT/FR/Original) sowie *Hybrid (Vektor)* über Luftbild. Abdeckung derzeit nur Europa; Raster bleibt Standard (weltweit, vollständige alpine Kartografie wie Gletscher, Fels, Seilbahnen).
@@ -60,6 +60,6 @@ npm start
 
 - **Kartendarstellung:** © [OpenTopoMap](https://opentopomap.org) (CC-BY-SA)
 - **Kartendaten:** © [OpenStreetMap](https://www.openstreetmap.org/copyright)-Mitwirkende, SRTM
-- **Höhenmodell:** AWS Terrain Tiles (Terrarium DEM)
+- **Höhenmodell:** © [Mapterhorn](https://mapterhorn.com/attribution) (Terrarium WebP DEM)
 - **Luftbilder (Hybrid/Satellit):** Esri World Imagery
-- **Vektorkacheln, Sprite & Stil (Beta):** © [OpenTopoMap Vector](https://opentopomap.org/vector/), Höhenlinien dynamisch aus AWS Terrain (SRTM) via maplibre-contour
+- **Vektorkacheln, Sprite & Stil (Beta):** © [OpenTopoMap Vector](https://opentopomap.org/vector/), Höhenlinien dynamisch aus [Mapterhorn](https://mapterhorn.com/attribution) via maplibre-contour

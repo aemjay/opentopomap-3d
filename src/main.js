@@ -54,7 +54,7 @@ const state = {
   sunAltitude: LIGHTING_PRESETS.classic.altitude,
   hillshadeIntensity: 0.3,
   coordFormat: 'decimal',
-  lastPointerLngLat: initialPreset.peakLngLat,
+  lastPointerLngLat: hashCamera ? hashCamera.center : initialPreset.peakLngLat,
 
   isOrbiting: false,
   orbitRafId: null,
@@ -82,6 +82,8 @@ function showToast(message, isError = false) {
     el.remove();
   }, 3400);
 }
+
+const MAPTERHORN_DEM_URL = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp';
 
 const initialStyle = {
   version: 8,
@@ -113,17 +115,17 @@ const initialStyle = {
     // Separate DEM sources for terrain mesh vs hillshade layer to avoid tile-cache flickering
     'terrain-dem': {
       type: 'raster-dem',
-      tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
+      tiles: [MAPTERHORN_DEM_URL],
       encoding: 'terrarium',
-      tileSize: 256,
-      maxzoom: 15,
+      tileSize: 512,
+      maxzoom: 17,
     },
     'hillshade-dem': {
       type: 'raster-dem',
-      tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
+      tiles: [MAPTERHORN_DEM_URL],
       encoding: 'terrarium',
-      tileSize: 256,
-      maxzoom: 15,
+      tileSize: 512,
+      maxzoom: 17,
     },
     'active-route': {
       type: 'geojson',
@@ -226,6 +228,19 @@ const initialStyle = {
       },
     },
   ],
+  terrain: {
+    source: 'terrain-dem',
+    exaggeration: state.exaggeration,
+  },
+  sky: {
+    'sky-color': LIGHTING_PRESETS.classic.skyColor,
+    'horizon-color': LIGHTING_PRESETS.classic.horizonColor,
+    'fog-color': LIGHTING_PRESETS.classic.fogColor,
+    'fog-ground-blend': 0.65,
+    'horizon-fog-blend': 0.82,
+    'sky-horizon-blend': 0.85,
+    'atmosphere-blend': 0.85,
+  },
 };
 
 const map = new maplibregl.Map({
@@ -450,9 +465,10 @@ function ensureVectorInitialized() {
   vectorInitialized = true;
 
   const contourDemSource = new mlcontour.DemSource({
-    url: 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png',
+    url: MAPTERHORN_DEM_URL,
     encoding: 'terrarium',
     maxzoom: 15,
+    sparse: true,
     worker: true,
     cacheSize: 100,
     timeoutMs: 10000,
@@ -570,7 +586,7 @@ const appApi = {
     controls.syncBasemapUI(mode);
 
     if (!map.getLayer('satellite-layer')) {
-      map.once('load', () => this.setBasemapMode(mode));
+      map.once('style.load', () => this.setBasemapMode(mode));
       return;
     }
 
@@ -990,9 +1006,23 @@ const mapCanvasContainer = map.getCanvasContainer();
   mapCanvasContainer.addEventListener(evtName, stopActiveAnimations, { passive: true });
 });
 
-map.on('load', () => {
-  map.setTerrain({ source: 'terrain-dem', exaggeration: state.exaggeration });
-  appApi.applyLightingPreset('classic');
+let veilHidden = false;
+let styleInitialized = false;
+let hasPointerMoved = false;
+
+function hideLoadingVeil() {
+  if (veilHidden) return;
+  veilHidden = true;
+  const loadingVeil = document.getElementById('map-loading-veil');
+  if (loadingVeil) {
+    loadingVeil.classList.add('is-hidden');
+  }
+}
+
+function onStyleReady() {
+  if (styleInitialized) return;
+  styleInitialized = true;
+
   if (state.basemap !== 'otm') {
     appApi.setBasemapMode(state.basemap);
   }
@@ -1001,21 +1031,43 @@ map.on('load', () => {
     createPeakMarker(preset);
   }
 
-  const loadingVeil = document.getElementById('map-loading-veil');
-  if (loadingVeil) {
-    loadingVeil.classList.add('is-hidden');
-  }
-
   controls.updateCompassAndPitch(map.getBearing(), map.getPitch());
+  setTimeout(hideLoadingVeil, 4500);
+}
 
-  map.once('idle', () => {
+if (map.isStyleLoaded()) {
+  onStyleReady();
+} else {
+  map.once('style.load', onStyleReady);
+}
+
+map.on('sourcedata', (e) => {
+  if (e.sourceId === 'terrain-dem' && (e.isSourceLoaded || e.tile?.state === 'loaded')) {
+    hideLoadingVeil();
+    if (!hasPointerMoved) {
+      updateTelemetryAt(map.getCenter());
+    }
+  }
+});
+
+map.once('load', () => {
+  hideLoadingVeil();
+  if (!hasPointerMoved) {
     updateTelemetryAt(map.getCenter());
-  });
+  }
+});
+
+map.once('idle', () => {
+  hideLoadingVeil();
+  if (!hasPointerMoved) {
+    updateTelemetryAt(map.getCenter());
+  }
 });
 
 // Live Telemetry on Pointer Move
 let lastMoveTs = 0;
 map.on('mousemove', (e) => {
+  hasPointerMoved = true;
   const now = performance.now();
   if (now - lastMoveTs < 45) return;
   lastMoveTs = now;
