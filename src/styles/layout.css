@@ -256,6 +256,10 @@ body.is-studio-collapsed .elevation-drawer {
     right: 0;
   }
 
+  .studio-panel {
+    top: calc(114px + var(--safe-top));
+  }
+
   .elevation-drawer {
     width: calc(100% - 344px);
   }
