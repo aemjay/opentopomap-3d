@@ -502,18 +502,17 @@
       aria-live="polite"
     >
       <div class="consent-gate-card glass-panel">
-        <p class="consent-banner-title">OpenTopoMap 3D Viewer · Datenschutz &amp; Einwilligung</p>
+        <p class="consent-banner-title">OpenTopoMap 3D Viewer · Datenschutz &amp; Hinweis</p>
         <p class="consent-banner-text">
-          Die eigentliche Kartenanwendung wird erst geladen, nachdem Sie Ihre Auswahl getroffen haben.
+          Die eigentliche Kartenanwendung wird erst geladen, nachdem Sie dies bestätigen.
           Beim Laden der 3D-Karte verbindet sich Ihr Browser mit externen Karten- und Höhendiensten
           (<strong>OpenTopoMap</strong>, <strong>Mapterhorn</strong>, <strong>OpenStreetMap</strong>,
-          <strong>Esri</strong>). Optional können <strong>Google Fonts</strong> (USA) geladen werden.
-          Tracking oder Werbe-Cookies setzen wir nicht.
+          <strong>Esri</strong>). Es werden ausschließlich Systemschriften verwendet; Tracking oder
+          Werbe-Cookies setzen wir nicht.
           <a id="consent-privacy-link" href="#datenschutz">Datenschutzerklärung lesen</a>
         </p>
         <div class="consent-banner-actions">
-          <button id="consent-reject-btn" type="button" class="ctrl-btn">Nur notwendige Dienste laden</button>
-          <button id="consent-accept-btn" type="button" class="ctrl-btn ctrl-btn--primary">Alle akzeptieren &amp; Karte laden</button>
+          <button id="consent-accept-btn" type="button" class="ctrl-btn ctrl-btn--primary">Einverstanden &amp; Karte laden</button>
         </div>
       </div>
     </section>
@@ -563,16 +562,12 @@
             und nicht an unseren Server übertragen.
           </p>
 
-          <h3>4. Lokale Speicherung &amp; Optionale Schriftarten (§ 25 TDDDG)</h3>
+          <h3>4. Lokale Speicherung &amp; Schriftarten (§ 25 TDDDG)</h3>
           <p>
-            Wir setzen keine Tracking- oder Werbe-Cookies ein. Ihre Entscheidung im Consent-Banner wird lokal im
-            <code>localStorage</code> Ihres Browsers gespeichert (<code>otm3d_consent_v1</code>; unbedingt erforderlich nach
+            Wir setzen keine Tracking- oder Werbe-Cookies ein und laden <strong>keine externen Schriftarten</strong>
+            (ausschließlich lokale Systemschriften). Ihre Bestätigung im Vorschaltbereich wird lokal im
+            <code>localStorage</code> Ihres Browsers gespeichert (<code>otm3d_consent_v2</code>; unbedingt erforderlich nach
             § 25 Abs. 2 Nr. 2 TDDDG, Art. 6 Abs. 1 lit. f DSGVO).
-          </p>
-          <p>
-            Optionale Webfonts (<strong>Google Fonts</strong>, <code>fonts.googleapis.com</code>) werden <strong>erst nach Ihrer
-            ausdrücklichen Einwilligung</strong> geladen (Art. 6 Abs. 1 lit. a DSGVO, § 25 Abs. 1 TDDDG). Ohne Einwilligung
-            nutzt die App lokale Systemschriften.
           </p>
 
           <h3>5. Ihre Rechte &amp; Beschwerderecht</h3>

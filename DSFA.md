@@ -8,7 +8,7 @@
 
 ## 1. Anlass und Ziel der DSFA
 
-Der *OpenTopoMap 3D Viewer* ist eine interaktive Web-Anwendung zur Darstellung topographischer Karten in 3D. Obwohl die Anwendung **keine Nutzerkonten, kein Tracking, keine Reichweitenanalyse und keine Werbe-Cookies** einsetzt, werden beim Aufruf technisch bedingt IP-Adressen an das Hosting (Google Cloud Run in `us-east1`, USA) sowie an externe Karten-, Höhen- und Geodienste übermittelt. Zudem besteht die Möglichkeit, optionale Webfonts (Google Fonts) nach Einwilligung zu laden.
+Der *OpenTopoMap 3D Viewer* ist eine interaktive Web-Anwendung zur Darstellung topographischer Karten in 3D. Die Anwendung setzt **keine Nutzerkonten, kein Tracking, keine Reichweitenanalyse, keine Werbe-Cookies und keine externen Schriftarten (Google Fonts)** ein. Beim Laden der eigentlichen Kartenanwendung (erst nach Bestätigung im Vorschaltbereich) werden technisch bedingt IP-Adressen an das Hosting (Google Cloud Run in `us-east1`, USA) sowie an externe Karten-, Höhen- und Geodienste übermittelt.
 
 Diese DSFA dokumentiert die systematische Bewertung der Verarbeitungsvorgänge, der Risiken für betroffene Personen und der umgesetzten technischen und organisatorischen Schutzmaßnahmen (TOM).
 
@@ -22,8 +22,7 @@ Diese DSFA dokumentiert die systematische Bewertung der Verarbeitungsvorgänge, 
 | **Kartenkacheln (Raster & Vektor)** | Darstellung der topographischen Karte / Luftbilder | IP-Adresse, angeforderte Kachelkoordinaten (`z/x/y`) | OpenTopoMap (DE/EU), Esri (USA), OpenStreetMap (UK/EU) | Art. 6 Abs. 1 lit. f DSGVO |
 | **Höhendaten (DEM & Konturen)** | Berechnung des 3D-Geländes und der Höhenlinien | IP-Adresse, angeforderte DEM-Kachelkoordinaten | Mapterhorn (`tiles.mapterhorn.com`, CDN) | Art. 6 Abs. 1 lit. f DSGVO |
 | **Orts- & Gipfelsuche** | Geocoding von Suchbegriffen | Suchbegriff, IP-Adresse (bei Client-Fallback) | Eigener Server-Proxy `/api/geocode` → Nominatim (OSM) | Art. 6 Abs. 1 lit. f DSGVO |
-| **Consent-Speicherung** | Speicherung der Einwilligungsentscheidung | Boolean-Status (`essential` / `all`) im `localStorage` | Ausschließlich lokal im Browser (`otm3d_consent_v1`) | § 25 Abs. 2 Nr. 2 TDDDG, Art. 6 Abs. 1 lit. f DSGVO |
-| **Optionale Webfonts (Opt-in)** | Einheitliche Typografie (*Plus Jakarta Sans*, *JetBrains Mono*) | IP-Adresse, Browser-Metadaten | Google Fonts (`fonts.googleapis.com`, USA) | Art. 6 Abs. 1 lit. a DSGVO, § 25 Abs. 1 TDDDG (nur nach Einwilligung) |
+| **Consent-Speicherung** | Speicherung der Bestätigung im Vorschaltbereich | Boolean-Status (`accepted: true`) im `localStorage` | Ausschließlich lokal im Browser (`otm3d_consent_v2`) | § 25 Abs. 2 Nr. 2 TDDDG, Art. 6 Abs. 1 lit. f DSGVO |
 
 ---
 

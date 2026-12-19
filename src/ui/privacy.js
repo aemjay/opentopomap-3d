@@ -1,35 +1,20 @@
 const CONSENT_STORAGE_KEY = 'otm3d_consent_v2';
-const GOOGLE_FONTS_URL =
-  'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap';
-
-let fontsLoaded = false;
-
-function loadGoogleFonts() {
-  if (fontsLoaded || document.querySelector('link[data-otm-fonts="true"]')) return;
-  fontsLoaded = true;
-  const link = document.createElement('link');
-  link.rel = 'stylesheet';
-  link.href = GOOGLE_FONTS_URL;
-  link.dataset.otmFonts = 'true';
-  document.head.appendChild(link);
-}
 
 function readStoredConsent() {
   try {
     const raw = localStorage.getItem(CONSENT_STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (typeof parsed?.fonts === 'boolean') return parsed;
+    if (parsed?.accepted === true || typeof parsed?.fonts === 'boolean') return parsed;
   } catch {
     // Ignore storage errors in restricted contexts
   }
   return null;
 }
 
-function saveConsent(fontsAllowed) {
+function saveConsent() {
   const payload = {
-    necessary: true,
-    fonts: Boolean(fontsAllowed),
+    accepted: true,
     updatedAt: new Date().toISOString(),
   };
   try {
@@ -37,16 +22,12 @@ function saveConsent(fontsAllowed) {
   } catch {
     // Ignore storage errors
   }
-  if (payload.fonts) {
-    loadGoogleFonts();
-  }
   return payload;
 }
 
 export function setupPrivacyAndConsent({ onConsentGranted } = {}) {
   const banner = document.getElementById('consent-banner');
   const acceptBtn = document.getElementById('consent-accept-btn');
-  const rejectBtn = document.getElementById('consent-reject-btn');
   const bannerPrivacyLink = document.getElementById('consent-privacy-link');
 
   const modal = document.getElementById('privacy-modal');
@@ -77,7 +58,6 @@ export function setupPrivacyAndConsent({ onConsentGranted } = {}) {
 
   const existing = readStoredConsent();
   if (existing) {
-    if (existing.fonts) loadGoogleFonts();
     hideBanner();
     onConsentGranted?.(existing);
   } else {
@@ -85,13 +65,7 @@ export function setupPrivacyAndConsent({ onConsentGranted } = {}) {
   }
 
   acceptBtn?.addEventListener('click', () => {
-    const payload = saveConsent(true);
-    hideBanner();
-    onConsentGranted?.(payload);
-  });
-
-  rejectBtn?.addEventListener('click', () => {
-    const payload = saveConsent(false);
+    const payload = saveConsent();
     hideBanner();
     onConsentGranted?.(payload);
   });
