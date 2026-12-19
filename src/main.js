@@ -22,6 +22,7 @@ import {
 import { exportToGpx, parseGpxText } from './utils/gpx.js';
 import { createElevationChart } from './ui/elevationChart.js';
 import { setupControls } from './ui/controls.js';
+import { setupPrivacyAndConsent } from './ui/privacy.js';
 
 function parseCameraHash() {
   const hash = window.location.hash.replace(/^#/, '');
@@ -971,6 +972,7 @@ const appApi = {
 };
 
 const controls = setupControls(appApi);
+setupPrivacyAndConsent();
 controls.setActivePresetChip(hashCamera ? null : initialPreset.id);
 controls.syncBasemapUI(state.basemap);
 

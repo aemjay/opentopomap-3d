@@ -6,9 +6,6 @@
   <title>OpenTopoMap 3D — Interaktiver Topographischer 3D-Geländeviewer</title>
   <meta name="description" content="Erkunde OpenTopoMap-Karten in echtem 3D mit hochauflösenden Mapterhorn-Höhendaten, dynamischer Sonnenschummerung, Hybrid-Luftbild, Gipfelsuche und interaktivem GPX-Höhenprofil." />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect width='24' height='24' rx='6' fill='%23256448'/%3E%3Cpath d='M4 18L10 8L14 14L17 10L20 18H4Z' stroke='white' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
   <link rel="stylesheet" href="/src/styles/tokens.css" />
   <link rel="stylesheet" href="/src/styles/layout.css" />
   <link rel="stylesheet" href="/src/styles/components.css" />
@@ -395,6 +392,11 @@
           Darstellung: © <a href="https://opentopomap.org" target="_blank" rel="noopener noreferrer">OpenTopoMap</a> (CC-BY-SA) |
           Höhendaten: © <a href="https://mapterhorn.com/attribution" target="_blank" rel="noopener noreferrer">Mapterhorn</a>
         </div>
+        <div class="attribution-links glass-panel">
+          <button id="open-privacy-btn" type="button" class="attr-link-btn">Datenschutz</button>
+          <span aria-hidden="true">·</span>
+          <button id="open-consent-btn" type="button" class="attr-link-btn">Cookie-Einstellungen</button>
+        </div>
       </div>
     </footer>
 
@@ -489,6 +491,101 @@
         <canvas id="elevation-canvas" aria-label="Interaktives Höhenprofil-Diagramm"></canvas>
       </div>
     </section>
+
+    <!-- Consent Banner (§ 25 TDDDG / DSGVO) -->
+    <section
+      id="consent-banner"
+      class="consent-banner glass-panel hidden"
+      role="dialog"
+      aria-label="Datenschutz-Einstellungen"
+      aria-live="polite"
+    >
+      <div class="consent-banner-body">
+        <p class="consent-banner-title">Datenschutz &amp; Einwilligung (§ 25 TDDDG / DSGVO)</p>
+        <p class="consent-banner-text">
+          Diese App nutzt kein Tracking und keine Werbe-Cookies. Für die einheitliche Darstellung der
+          Schriftarten können optional <strong>Google Fonts</strong> geladen werden (dabei wird Ihre
+          IP-Adresse an Google in den USA übertragen). Ihre Auswahl speichern wir lokal im Browser.
+          <a id="consent-privacy-link" href="#datenschutz">Datenschutzerklärung</a>
+        </p>
+      </div>
+      <div class="consent-banner-actions">
+        <button id="consent-reject-btn" type="button" class="ctrl-btn">Nur notwendige</button>
+        <button id="consent-accept-btn" type="button" class="ctrl-btn ctrl-btn--primary">Alle akzeptieren</button>
+      </div>
+    </section>
+
+    <!-- Datenschutzerklärung Modal (Art. 13 DSGVO) -->
+    <div id="privacy-modal" class="privacy-modal hidden" role="dialog" aria-modal="true" aria-labelledby="privacy-modal-title">
+      <div class="privacy-modal-card glass-panel">
+        <div class="privacy-modal-header">
+          <h2 id="privacy-modal-title">Datenschutzerklärung (Art. 13 DSGVO)</h2>
+          <button id="privacy-close-btn" type="button" class="icon-btn" aria-label="Datenschutzerklärung schließen">
+            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M4.5 4.5L11.5 11.5M11.5 4.5L4.5 11.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+            </svg>
+          </button>
+        </div>
+        <div class="privacy-modal-scroll">
+          <h3>1. Verantwortlicher</h3>
+          <p>
+            Michael Joos<br />
+            Wölflinstr. 5C<br />
+            79104 Freiburg<br />
+            E-Mail: <a href="mailto:opentopo@nspm.ovh">opentopo@nspm.ovh</a>
+          </p>
+
+          <h3>2. Hosting &amp; Server-Logfiles</h3>
+          <p>
+            Diese Web-Anwendung wird über <strong>Google Cloud Run</strong> (Region <code>us-east1</code>, USA) bereitgestellt.
+            Beim Aufruf der Seite werden technisch bedingt Server-Logdaten (IP-Adresse, Datum/Uhrzeit, aufgerufene URL,
+            Browsertyp) verarbeitet. Rechtsgrundlage ist unser berechtigtes Interesse an einer sicheren und stabilen
+            Bereitstellung (Art. 6 Abs. 1 lit. f DSGVO). Für die Datenübermittlung in die USA stützt sich Google auf das
+            EU-US Data Privacy Framework sowie Standardvertragsklauseln (Art. 44 ff. DSGVO).
+          </p>
+
+          <h3>3. Karten-, Höhen- &amp; Geodaten</h3>
+          <p>
+            Zur Darstellung der 3D-Karte lädt Ihr Browser Kacheln und Höhendaten direkt von externen Diensten, wobei Ihre
+            IP-Adresse an die jeweiligen Anbieter übermittelt wird (Art. 6 Abs. 1 lit. f DSGVO):
+          </p>
+          <ul>
+            <li><strong>OpenTopoMap</strong> (<code>tile.opentopomap.org</code> / <code>opentopomap.org</code>) – Kartenkacheln &amp; Vektorstil</li>
+            <li><strong>Mapterhorn</strong> (<code>tiles.mapterhorn.com</code>) – Terrarium-Höhendaten (DEM)</li>
+            <li><strong>OpenStreetMap / Nominatim</strong> (<code>tile.openstreetmap.org</code>, <code>nominatim.openstreetmap.org</code>) – Basiskarte &amp; Ortssuche (primär über unseren Server-Proxy <code>/api/geocode</code>)</li>
+            <li><strong>Esri World Imagery</strong> (<code>server.arcgisonline.com</code>, USA) – Satelliten-Luftbilder</li>
+          </ul>
+          <p>
+            Eigene GPX-Dateien und gezeichnete Routen werden <strong>ausschließlich lokal</strong> in Ihrem Browser verarbeitet
+            und nicht an unseren Server übertragen.
+          </p>
+
+          <h3>4. Lokale Speicherung &amp; Optionale Schriftarten (§ 25 TDDDG)</h3>
+          <p>
+            Wir setzen keine Tracking- oder Werbe-Cookies ein. Ihre Entscheidung im Consent-Banner wird lokal im
+            <code>localStorage</code> Ihres Browsers gespeichert (<code>otm3d_consent_v1</code>; unbedingt erforderlich nach
+            § 25 Abs. 2 Nr. 2 TDDDG, Art. 6 Abs. 1 lit. f DSGVO).
+          </p>
+          <p>
+            Optionale Webfonts (<strong>Google Fonts</strong>, <code>fonts.googleapis.com</code>) werden <strong>erst nach Ihrer
+            ausdrücklichen Einwilligung</strong> geladen (Art. 6 Abs. 1 lit. a DSGVO, § 25 Abs. 1 TDDDG). Ohne Einwilligung
+            nutzt die App lokale Systemschriften.
+          </p>
+
+          <h3>5. Ihre Rechte &amp; Beschwerderecht</h3>
+          <p>
+            Sie haben das Recht auf Auskunft (Art. 15 DSGVO), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung der
+            Verarbeitung (Art. 18), Datenübertragbarkeit (Art. 20) sowie Widerspruch (Art. 21 DSGVO). Eine erteilte
+            Einwilligung können Sie jederzeit mit Wirkung für die Zukunft widerrufen. Zudem steht Ihnen ein Beschwerderecht
+            bei einer Datenschutz-Aufsichtsbehörde zu (z. B. Landesbeauftragter für den Datenschutz und die
+            Informationsfreiheit Baden-Württemberg).
+          </p>
+        </div>
+        <div class="privacy-modal-footer">
+          <button id="privacy-reopen-consent-btn" type="button" class="ctrl-btn">Cookie-Einstellungen ändern</button>
+        </div>
+      </div>
+    </div>
 
     <!-- Toast Notifications -->
     <div id="toast-container" class="toast-container" aria-live="polite"></div>
