@@ -43,7 +43,7 @@ function saveConsent(fontsAllowed) {
   return payload;
 }
 
-export function setupPrivacyAndConsent() {
+export function setupPrivacyAndConsent({ onConsentGranted } = {}) {
   const banner = document.getElementById('consent-banner');
   const acceptBtn = document.getElementById('consent-accept-btn');
   const rejectBtn = document.getElementById('consent-reject-btn');
@@ -79,18 +79,21 @@ export function setupPrivacyAndConsent() {
   if (existing) {
     if (existing.fonts) loadGoogleFonts();
     hideBanner();
+    onConsentGranted?.(existing);
   } else {
     showBanner();
   }
 
   acceptBtn?.addEventListener('click', () => {
-    saveConsent(true);
+    const payload = saveConsent(true);
     hideBanner();
+    onConsentGranted?.(payload);
   });
 
   rejectBtn?.addEventListener('click', () => {
-    saveConsent(false);
+    const payload = saveConsent(false);
     hideBanner();
+    onConsentGranted?.(payload);
   });
 
   bannerPrivacyLink?.addEventListener('click', (e) => {

@@ -86,6 +86,11 @@ function showToast(message, isError = false) {
 
 const MAPTERHORN_DEM_URL = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp';
 
+let mapAppStarted = false;
+function startMapApp() {
+  if (mapAppStarted) return;
+  mapAppStarted = true;
+
 const initialStyle = {
   version: 8,
   sources: {
@@ -972,7 +977,6 @@ const appApi = {
 };
 
 const controls = setupControls(appApi);
-setupPrivacyAndConsent();
 controls.setActivePresetChip(hashCamera ? null : initialPreset.id);
 controls.syncBasemapUI(state.basemap);
 
@@ -1118,4 +1122,9 @@ map.on('error', (e) => {
   if (msg && !msg.toLowerCase().includes('abort')) {
     console.warn('[OpenTopoMap 3D]', msg);
   }
+});
+}
+
+setupPrivacyAndConsent({
+  onConsentGranted: startMapApp,
 });

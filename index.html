@@ -492,26 +492,29 @@
       </div>
     </section>
 
-    <!-- Consent Banner (§ 25 TDDDG / DSGVO) -->
+    <!-- Vorschaltbereich / Consent Gate (§ 25 TDDDG / DSGVO) -->
     <section
       id="consent-banner"
-      class="consent-banner glass-panel hidden"
+      class="consent-gate hidden"
       role="dialog"
-      aria-label="Datenschutz-Einstellungen"
+      aria-modal="true"
+      aria-label="Datenschutz-Vorschaltbereich"
       aria-live="polite"
     >
-      <div class="consent-banner-body">
-        <p class="consent-banner-title">Datenschutz &amp; Einwilligung (§ 25 TDDDG / DSGVO)</p>
+      <div class="consent-gate-card glass-panel">
+        <p class="consent-banner-title">OpenTopoMap 3D Viewer · Datenschutz &amp; Einwilligung</p>
         <p class="consent-banner-text">
-          Diese App nutzt kein Tracking und keine Werbe-Cookies. Für die einheitliche Darstellung der
-          Schriftarten können optional <strong>Google Fonts</strong> geladen werden (dabei wird Ihre
-          IP-Adresse an Google in den USA übertragen). Ihre Auswahl speichern wir lokal im Browser.
-          <a id="consent-privacy-link" href="#datenschutz">Datenschutzerklärung</a>
+          Die eigentliche Kartenanwendung wird erst geladen, nachdem Sie Ihre Auswahl getroffen haben.
+          Beim Laden der 3D-Karte verbindet sich Ihr Browser mit externen Karten- und Höhendiensten
+          (<strong>OpenTopoMap</strong>, <strong>Mapterhorn</strong>, <strong>OpenStreetMap</strong>,
+          <strong>Esri</strong>). Optional können <strong>Google Fonts</strong> (USA) geladen werden.
+          Tracking oder Werbe-Cookies setzen wir nicht.
+          <a id="consent-privacy-link" href="#datenschutz">Datenschutzerklärung lesen</a>
         </p>
-      </div>
-      <div class="consent-banner-actions">
-        <button id="consent-reject-btn" type="button" class="ctrl-btn">Nur notwendige</button>
-        <button id="consent-accept-btn" type="button" class="ctrl-btn ctrl-btn--primary">Alle akzeptieren</button>
+        <div class="consent-banner-actions">
+          <button id="consent-reject-btn" type="button" class="ctrl-btn">Nur notwendige Dienste laden</button>
+          <button id="consent-accept-btn" type="button" class="ctrl-btn ctrl-btn--primary">Alle akzeptieren &amp; Karte laden</button>
+        </div>
       </div>
     </section>
 
