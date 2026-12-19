@@ -23,6 +23,7 @@ import { exportToGpx, parseGpxText } from './utils/gpx.js';
 import { createElevationChart } from './ui/elevationChart.js';
 import { setupControls } from './ui/controls.js';
 import { setupPrivacyAndConsent } from './ui/privacy.js';
+import { setupAutoUpdater } from './ui/updater.js';
 
 function parseCameraHash() {
   const hash = window.location.hash.replace(/^#/, '');
@@ -1125,6 +1126,7 @@ map.on('error', (e) => {
 });
 }
 
+setupAutoUpdater(showToast);
 setupPrivacyAndConsent({
   onConsentGranted: startMapApp,
 });

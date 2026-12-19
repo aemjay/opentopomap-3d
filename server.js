@@ -3,10 +3,21 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
+import crypto from 'node:crypto';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const distDir = path.resolve(__dirname, 'dist');
+
+function computeBuildVersion() {
+  try {
+    const html = fs.readFileSync(path.join(distDir, 'index.html'));
+    return crypto.createHash('sha256').update(html).digest('hex').slice(0, 12);
+  } catch {
+    return 'dev';
+  }
+}
+const BUILD_VERSION = computeBuildVersion();
 
 const port = Number(process.env.PORT) || 8080;
 const host = process.env.K_SERVICE ? '0.0.0.0' : '127.0.0.1';
@@ -153,7 +164,7 @@ function serveStaticFile(req, res, pathname) {
   const isImmutableAsset = targetPath.startsWith(path.join(distDir, 'assets') + path.sep);
   const cacheControl =
     ext === '.html'
-      ? 'no-cache'
+      ? 'no-cache, no-store, must-revalidate'
       : isImmutableAsset
         ? 'public, max-age=31536000, immutable'
         : 'public, max-age=3600';
@@ -189,6 +200,11 @@ const server = http.createServer((req, res) => {
 
   if (requestUrl.pathname === '/healthz') {
     sendJson(res, 200, { status: 'ok' }, { 'Cache-Control': 'no-store' });
+    return;
+  }
+
+  if (requestUrl.pathname === '/api/version') {
+    sendJson(res, 200, { version: BUILD_VERSION }, { 'Cache-Control': 'no-store' });
     return;
   }
 

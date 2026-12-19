@@ -1,4 +1,4 @@
-const CONSENT_STORAGE_KEY = 'otm3d_consent_v1';
+const CONSENT_STORAGE_KEY = 'otm3d_consent_v2';
 const GOOGLE_FONTS_URL =
   'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap';
 
