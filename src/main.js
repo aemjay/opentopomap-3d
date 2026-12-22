@@ -45,7 +45,7 @@ const hashCamera = parseCameraHash();
 const urlStyleParam = new URLSearchParams(window.location.search).get('style');
 
 const state = {
-  renderMode: urlStyleParam === 'vector' ? 'vector' : 'raster',
+  renderMode: urlStyleParam === 'raster' ? 'raster' : 'vector',
   baseLayer: 'topo',
   overlaysVisible: true,
   topoOpacity: 0.58,
@@ -172,7 +172,7 @@ const initialStyle = {
       id: 'otm-layer',
       type: 'raster',
       source: 'opentopomap',
-      layout: { visibility: 'visible' },
+      layout: { visibility: state.renderMode === 'raster' ? 'visible' : 'none' },
       paint: {
         'raster-opacity': 1,
         'raster-fade-duration': 200,
