@@ -311,35 +311,8 @@ function hideProbe() {
   }
 }
 
-// Peak Markers & Search Pin
-const peakMarkers = [];
+// Search Pin
 let searchPinMarker = null;
-
-function createPeakMarker(preset) {
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'peak-marker-btn';
-  btn.title = `${preset.name} · ${preset.elevationLabel}`;
-
-  const tri = document.createElement('span');
-  tri.className = 'peak-marker-tri';
-  const label = document.createElement('span');
-  label.textContent = preset.name;
-  const ele = document.createElement('span');
-  ele.className = 'peak-marker-ele';
-  ele.textContent = preset.elevationLabel;
-
-  btn.append(tri, label, ele);
-  btn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    appApi.flyToPreset(preset.id);
-  });
-
-  const marker = new maplibregl.Marker({ element: btn, anchor: 'bottom' })
-    .setLngLat(preset.peakLngLat)
-    .addTo(map);
-  peakMarkers.push(marker);
-}
 
 // Elevation Chart instance
 const elevationChart = createElevationChart({
@@ -1110,12 +1083,6 @@ const appApi = {
     }
   },
 
-  setPeakMarkersVisible(visible) {
-    for (const m of peakMarkers) {
-      m.getElement().style.display = visible ? '' : 'none';
-    }
-  },
-
   resetNorth() {
     stopActiveAnimations();
     map.easeTo({ bearing: 0, duration: 500 });
@@ -1206,10 +1173,6 @@ function onStyleReady() {
 
   if (state.renderMode !== 'raster' || state.baseLayer !== 'topo' || !state.overlaysVisible) {
     appApi.applyBasemapState();
-  }
-
-  for (const preset of ALPINE_PRESETS) {
-    createPeakMarker(preset);
   }
 
   controls.updateCompassAndPitch(map.getBearing(), map.getPitch());

@@ -48,7 +48,6 @@ export function setupControls(app) {
     screenshotBtn: document.getElementById('screenshot-btn'),
     flightModeBtn: document.getElementById('flight-mode-btn'),
     gpsLocateBtn: document.getElementById('gps-locate-btn'),
-    peakMarkersToggle: document.getElementById('peak-markers-toggle'),
 
     drawBanner: document.getElementById('draw-mode-banner'),
     drawPointCount: document.getElementById('draw-point-count'),
@@ -488,10 +487,6 @@ export function setupControls(app) {
 
   els.screenshotBtn.addEventListener('click', () => {
     app.captureScreenshot();
-  });
-
-  els.peakMarkersToggle.addEventListener('change', () => {
-    app.setPeakMarkersVisible(els.peakMarkersToggle.checked);
   });
 
   // Compass & Camera Controls
