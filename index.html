@@ -569,11 +569,12 @@
 
           <h3>2. Hosting &amp; Server-Logfiles</h3>
           <p>
-            Diese Web-Anwendung wird über <strong>Google Cloud Run</strong> (Region <code>us-east1</code>, USA) bereitgestellt.
+            Diese Web-Anwendung wird über <strong>Google Cloud Run</strong> in der EU-Region
+            <code>europe-west1</code> (Belgien, EU) bereitgestellt.
             Beim Aufruf der Seite werden technisch bedingt Server-Logdaten (IP-Adresse, Datum/Uhrzeit, aufgerufene URL,
             Browsertyp) verarbeitet. Rechtsgrundlage ist unser berechtigtes Interesse an einer sicheren und stabilen
-            Bereitstellung (Art. 6 Abs. 1 lit. f DSGVO). Für die Datenübermittlung in die USA stützt sich Google auf das
-            EU-US Data Privacy Framework sowie Standardvertragsklauseln (Art. 44 ff. DSGVO).
+            Bereitstellung (Art. 6 Abs. 1 lit. f DSGVO). Für etwaige Support- oder Infrastrukturzugriffe der Google LLC
+            stützt sich Google auf das EU-US Data Privacy Framework sowie Standardvertragsklauseln (Art. 44 ff. DSGVO).
           </p>
 
           <h3>3. Karten-, Höhen- &amp; Geodaten</h3>
@@ -585,11 +586,12 @@
             <li><strong>OpenTopoMap</strong> (<code>tile.opentopomap.org</code> / <code>opentopomap.org</code>) – Kartenkacheln &amp; Vektorstil</li>
             <li><strong>Mapterhorn</strong> (<code>tiles.mapterhorn.com</code>) – Terrarium-Höhendaten (DEM)</li>
             <li><strong>OpenStreetMap / Nominatim</strong> (<code>tile.openstreetmap.org</code>, <code>nominatim.openstreetmap.org</code>) – Basiskarte &amp; Ortssuche (primär über unseren Server-Proxy <code>/api/geocode</code>)</li>
-            <li><strong>Esri World Imagery</strong> (<code>server.arcgisonline.com</code>, USA) – Satelliten-Luftbilder</li>
+            <li><strong>Esri World Imagery</strong> (<code>server.arcgisonline.com</code>, USA) – Satelliten-Luftbilder (nur bei Auswahl der Satelliten-Ansicht)</li>
           </ul>
           <p>
-            Eigene GPX-Dateien und gezeichnete Routen werden <strong>ausschließlich lokal</strong> in Ihrem Browser verarbeitet
-            und nicht an unseren Server übertragen.
+            Eigene GPX-Dateien, gezeichnete Routen sowie die optionale <strong>GPS-Standortanzeige</strong>
+            (Browser-Geolocation-API, erst nach explizitem Klick und Freigabe im Browser; Art. 6 Abs. 1 lit. a DSGVO)
+            werden <strong>ausschließlich lokal</strong> in Ihrem Browser verarbeitet und nicht an unseren Server übertragen.
           </p>
 
           <h3>4. Lokale Speicherung &amp; Schriftarten (§ 25 TDDDG)</h3>
