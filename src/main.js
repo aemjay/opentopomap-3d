@@ -45,7 +45,9 @@ const hashCamera = parseCameraHash();
 const urlStyleParam = new URLSearchParams(window.location.search).get('style');
 
 const state = {
-  basemap: urlStyleParam === 'vector' ? 'otm-vector' : 'otm',
+  renderMode: urlStyleParam === 'vector' ? 'vector' : 'raster',
+  baseLayer: 'topo',
+  overlaysVisible: true,
   topoOpacity: 0.58,
   vectorLang: 'de',
   exaggeration: 1.2,
@@ -72,6 +74,14 @@ const state = {
 
   isFlyoverActive: false,
   flyoverRafId: null,
+
+  isFlightMode: false,
+  flightRafId: null,
+  flightLastTs: 0,
+
+  isGpsTracking: false,
+  gpsWatchId: null,
+  gpsMarker: null,
 };
 
 const toastContainer = document.getElementById('toast-container');
@@ -449,9 +459,18 @@ function stopFlyover() {
   hideProbe();
 }
 
+function stopFlightMode() {
+  if (!state.isFlightMode) return;
+  state.isFlightMode = false;
+  if (state.flightRafId) cancelAnimationFrame(state.flightRafId);
+  state.flightRafId = null;
+  controls.syncFlightMode(false);
+}
+
 function stopActiveAnimations() {
   stopOrbit();
   stopFlyover();
+  stopFlightMode();
 }
 
 function updateTelemetryAt(lngLat) {
@@ -588,12 +607,15 @@ const appApi = {
     map.once('idle', () => updateTelemetryAt(lngLat));
   },
 
-  setBasemapMode(mode) {
-    state.basemap = mode;
-    controls.syncBasemapUI(mode);
+  applyBasemapState() {
+    controls.syncBasemapUI({
+      renderMode: state.renderMode,
+      baseLayer: state.baseLayer,
+      overlaysVisible: state.overlaysVisible,
+    });
 
     if (!map.getLayer('satellite-layer')) {
-      map.once('style.load', () => this.setBasemapMode(mode));
+      map.once('style.load', () => this.applyBasemapState());
       return;
     }
 
@@ -607,49 +629,48 @@ const appApi = {
       for (const id of ids) vis(id, visible);
     };
 
-    if (mode === 'otm') {
-      vis('otm-layer', true);
-      vis('satellite-layer', false);
-      vis('osm-layer', false);
-      setGroupVis(OTM_VECTOR_GROUND_LAYER_IDS, false);
-      setGroupVis(OTM_VECTOR_OVERLAY_LAYER_IDS, false);
-      map.setPaintProperty('otm-layer', 'raster-opacity', 1);
-    } else if (mode === 'otm-vector') {
+    const isVector = state.renderMode === 'vector';
+    const isHybrid = state.baseLayer === 'satellite' || state.baseLayer === 'osm';
+
+    if (isVector) {
       ensureVectorInitialized();
-      vis('otm-layer', false);
-      vis('satellite-layer', false);
-      vis('osm-layer', false);
-      setGroupVis(OTM_VECTOR_GROUND_LAYER_IDS, true);
-      setGroupVis(OTM_VECTOR_OVERLAY_LAYER_IDS, true);
-      this.setVectorLanguage(state.vectorLang);
-    } else if (mode === 'hybrid') {
-      vis('satellite-layer', true);
-      vis('otm-layer', true);
-      vis('osm-layer', false);
-      setGroupVis(OTM_VECTOR_GROUND_LAYER_IDS, false);
-      setGroupVis(OTM_VECTOR_OVERLAY_LAYER_IDS, false);
-      map.setPaintProperty('otm-layer', 'raster-opacity', state.topoOpacity);
-    } else if (mode === 'hybrid-vector') {
-      ensureVectorInitialized();
-      vis('satellite-layer', true);
-      vis('otm-layer', false);
-      vis('osm-layer', false);
-      setGroupVis(OTM_VECTOR_GROUND_LAYER_IDS, false);
-      setGroupVis(OTM_VECTOR_OVERLAY_LAYER_IDS, true);
-      this.setVectorLanguage(state.vectorLang);
-    } else if (mode === 'satellite') {
-      vis('satellite-layer', true);
-      vis('otm-layer', false);
-      vis('osm-layer', false);
-      setGroupVis(OTM_VECTOR_GROUND_LAYER_IDS, false);
-      setGroupVis(OTM_VECTOR_OVERLAY_LAYER_IDS, false);
-    } else if (mode === 'osm') {
-      vis('osm-layer', true);
-      vis('otm-layer', false);
-      vis('satellite-layer', false);
-      setGroupVis(OTM_VECTOR_GROUND_LAYER_IDS, false);
-      setGroupVis(OTM_VECTOR_OVERLAY_LAYER_IDS, false);
     }
+
+    vis('satellite-layer', state.baseLayer === 'satellite');
+    vis('osm-layer', state.baseLayer === 'osm');
+
+    if (!isVector) {
+      setGroupVis(OTM_VECTOR_GROUND_LAYER_IDS, false);
+      setGroupVis(OTM_VECTOR_OVERLAY_LAYER_IDS, false);
+
+      if (state.baseLayer === 'topo') {
+        vis('otm-layer', true);
+        map.setPaintProperty('otm-layer', 'raster-opacity', 1);
+      } else {
+        vis('otm-layer', state.overlaysVisible);
+        map.setPaintProperty('otm-layer', 'raster-opacity', state.topoOpacity);
+      }
+    } else {
+      vis('otm-layer', false);
+      setGroupVis(OTM_VECTOR_GROUND_LAYER_IDS, state.baseLayer === 'topo');
+      setGroupVis(OTM_VECTOR_OVERLAY_LAYER_IDS, state.overlaysVisible);
+      this.setVectorLanguage(state.vectorLang);
+    }
+  },
+
+  setRenderMode(renderMode) {
+    state.renderMode = renderMode;
+    this.applyBasemapState();
+  },
+
+  setBaseLayer(baseLayer) {
+    state.baseLayer = baseLayer;
+    this.applyBasemapState();
+  },
+
+  setOverlaysVisible(visible) {
+    state.overlaysVisible = visible;
+    this.applyBasemapState();
   },
 
   setVectorLanguage(lang) {
@@ -666,7 +687,8 @@ const appApi = {
 
   setTopoOpacity(opacity) {
     state.topoOpacity = opacity;
-    if (state.basemap === 'hybrid' && map.getLayer('otm-layer')) {
+    const isHybrid = state.baseLayer === 'satellite' || state.baseLayer === 'osm';
+    if (state.renderMode === 'raster' && isHybrid && state.overlaysVisible && map.getLayer('otm-layer')) {
       map.setPaintProperty('otm-layer', 'raster-opacity', opacity);
     }
   },
@@ -866,6 +888,154 @@ const appApi = {
     state.orbitRafId = requestAnimationFrame(step);
   },
 
+  stopFlightMode() {
+    stopFlightMode();
+  },
+
+  toggleFlightMode() {
+    if (state.isFlightMode) {
+      stopFlightMode();
+      return;
+    }
+    stopOrbit();
+    stopFlyover();
+    state.isFlightMode = true;
+    state.flightLastTs = performance.now();
+    controls.syncFlightMode(true);
+
+    if (map.getPitch() < 65) {
+      map.easeTo({ pitch: 65, duration: 400 });
+    }
+
+    const pressedKeys = new Set();
+    const onKeyDown = (e) => {
+      if (!state.isFlightMode) return;
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === 'Escape') {
+        stopFlightMode();
+        return;
+      }
+      const key = e.key.toLowerCase();
+      if (['w', 'a', 's', 'd', 'q', 'e', 'c', ' ', 'shift', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) {
+        pressedKeys.add(key);
+        if (key === ' ' || key.startsWith('arrow')) e.preventDefault();
+      }
+    };
+    const onKeyUp = (e) => {
+      pressedKeys.delete(e.key.toLowerCase());
+    };
+    const cleanupListeners = () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', cleanupListeners);
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', cleanupListeners);
+
+    const step = (now) => {
+      if (!state.isFlightMode) {
+        cleanupListeners();
+        return;
+      }
+      const dt = Math.min(0.1, (now - state.flightLastTs) / 1000);
+      state.flightLastTs = now;
+
+      const forward = (pressedKeys.has('w') || pressedKeys.has('arrowup') ? 1 : 0) -
+        (pressedKeys.has('s') || pressedKeys.has('arrowdown') ? 1 : 0);
+      const turn = (pressedKeys.has('d') || pressedKeys.has('arrowright') ? 1 : 0) -
+        (pressedKeys.has('a') || pressedKeys.has('arrowleft') ? 1 : 0);
+      const climb = (pressedKeys.has('q') || pressedKeys.has(' ') ? 1 : 0) -
+        (pressedKeys.has('e') || pressedKeys.has('c') ? 1 : 0);
+      const boost = pressedKeys.has('shift') ? 2.5 : 1;
+
+      if (forward !== 0 || turn !== 0 || climb !== 0) {
+        const center = map.getCenter();
+        let bearing = map.getBearing() + turn * 55 * dt;
+        const zoom = Math.max(4, Math.min(17.5, map.getZoom() - climb * 0.9 * dt));
+        const metersPerSec = 180 * Math.pow(2, 13 - zoom) * boost;
+        const dist = forward * metersPerSec * dt;
+
+        const rad = (bearing * Math.PI) / 180;
+        const dLat = (dist * Math.cos(rad)) / 111320;
+        const dLng = (dist * Math.sin(rad)) / (111320 * Math.max(0.15, Math.cos((center.lat * Math.PI) / 180)));
+
+        map.jumpTo({
+          center: [center.lng + dLng, Math.max(-85, Math.min(85, center.lat + dLat))],
+          bearing,
+          zoom,
+        });
+      }
+
+      state.flightRafId = requestAnimationFrame(step);
+    };
+    state.flightRafId = requestAnimationFrame(step);
+  },
+
+  toggleGpsLocation() {
+    if (state.isGpsTracking) {
+      if (state.gpsWatchId !== null) {
+        navigator.geolocation.clearWatch(state.gpsWatchId);
+        state.gpsWatchId = null;
+      }
+      if (state.gpsMarker) {
+        state.gpsMarker.remove();
+        state.gpsMarker = null;
+      }
+      state.isGpsTracking = false;
+      controls.syncGpsState(false);
+      showToast('GPS-Ortung beendet');
+      return;
+    }
+
+    if (!('geolocation' in navigator)) {
+      showToast('GPS wird von diesem Browser nicht unterstützt.', true);
+      return;
+    }
+
+    state.isGpsTracking = true;
+    controls.syncGpsState(true);
+    let firstFix = true;
+
+    state.gpsWatchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        const lngLat = [pos.coords.longitude, pos.coords.latitude];
+        if (!state.gpsMarker) {
+          const el = document.createElement('div');
+          el.className = 'gps-user-marker';
+          el.title = 'Meine GPS-Position';
+          state.gpsMarker = new maplibregl.Marker({ element: el }).setLngLat(lngLat).addTo(map);
+        } else {
+          state.gpsMarker.setLngLat(lngLat);
+        }
+
+        if (firstFix) {
+          firstFix = false;
+          map.flyTo({
+            center: lngLat,
+            zoom: Math.max(map.getZoom(), 14.5),
+            pitch: 55,
+            duration: 1200,
+            essential: true,
+          });
+          showToast('GPS-Position gefunden');
+        }
+      },
+      () => {
+        if (state.gpsWatchId !== null) {
+          navigator.geolocation.clearWatch(state.gpsWatchId);
+          state.gpsWatchId = null;
+        }
+        state.isGpsTracking = false;
+        controls.syncGpsState(false);
+        showToast('GPS-Position konnte nicht ermittelt werden.', true);
+      },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 },
+    );
+  },
+
   toggleRouteFlyover() {
     if (state.isFlyoverActive) {
       stopFlyover();
@@ -979,7 +1149,11 @@ const appApi = {
 
 const controls = setupControls(appApi);
 controls.setActivePresetChip(hashCamera ? null : initialPreset.id);
-controls.syncBasemapUI(state.basemap);
+controls.syncBasemapUI({
+  renderMode: state.renderMode,
+  baseLayer: state.baseLayer,
+  overlaysVisible: state.overlaysVisible,
+});
 
 function syncViewportHeight() {
   const vv = window.visualViewport;
@@ -1030,8 +1204,8 @@ function onStyleReady() {
   if (styleInitialized) return;
   styleInitialized = true;
 
-  if (state.basemap !== 'otm') {
-    appApi.setBasemapMode(state.basemap);
+  if (state.renderMode !== 'raster' || state.baseLayer !== 'topo' || !state.overlaysVisible) {
+    appApi.applyBasemapState();
   }
 
   for (const preset of ALPINE_PRESETS) {

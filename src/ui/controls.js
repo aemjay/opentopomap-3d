@@ -16,6 +16,7 @@ export function setupControls(app) {
     modeRasterBtn: document.getElementById('mode-raster-btn'),
     modeVectorBtn: document.getElementById('mode-vector-btn'),
     basemapSelect: document.getElementById('basemap-select'),
+    overlaysToggle: document.getElementById('overlays-toggle'),
     topoOpacityRow: document.getElementById('topo-opacity-row'),
     topoOpacitySlider: document.getElementById('topo-opacity-slider'),
     topoOpacityValue: document.getElementById('topo-opacity-value'),
@@ -45,12 +46,16 @@ export function setupControls(app) {
 
     orbitBtn: document.getElementById('orbit-btn'),
     screenshotBtn: document.getElementById('screenshot-btn'),
+    flightModeBtn: document.getElementById('flight-mode-btn'),
+    gpsLocateBtn: document.getElementById('gps-locate-btn'),
     peakMarkersToggle: document.getElementById('peak-markers-toggle'),
 
     drawBanner: document.getElementById('draw-mode-banner'),
     drawPointCount: document.getElementById('draw-point-count'),
     drawUndoBtn: document.getElementById('draw-undo-btn'),
     drawFinishBtn: document.getElementById('draw-finish-btn'),
+    flightBanner: document.getElementById('flight-mode-banner'),
+    flightExitBtn: document.getElementById('flight-exit-btn'),
 
     compassResetBtn: document.getElementById('compass-reset-btn'),
     compassNeedle: document.getElementById('compass-needle'),
@@ -308,13 +313,14 @@ export function setupControls(app) {
     }
   });
 
-  function syncBasemapUI(mode) {
-    const isVector = mode === 'otm-vector' || mode === 'hybrid-vector';
-    const isRasterTopo = mode === 'otm' || mode === 'hybrid';
-    els.basemapSelect.value = mode;
-    els.modeRasterBtn.classList.toggle('seg-btn--active', isRasterTopo);
+  function syncBasemapUI({ renderMode, baseLayer, overlaysVisible }) {
+    const isVector = renderMode === 'vector';
+    const isHybrid = baseLayer === 'satellite' || baseLayer === 'osm';
+    els.basemapSelect.value = baseLayer;
+    els.overlaysToggle.checked = overlaysVisible;
+    els.modeRasterBtn.classList.toggle('seg-btn--active', !isVector);
     els.modeVectorBtn.classList.toggle('seg-btn--active', isVector);
-    els.topoOpacityRow.classList.toggle('hidden', mode !== 'hybrid');
+    els.topoOpacityRow.classList.toggle('hidden', !(isHybrid && !isVector && overlaysVisible));
     els.vectorOptionsRow.classList.toggle('hidden', !isVector);
 
     if (els.mapAttribution) {
@@ -332,21 +338,21 @@ export function setupControls(app) {
     }
   }
 
-  // Basemap, Render Mode & Hybrid Opacity
+  // Basemap, Render Mode, Overlays & Hybrid Opacity
   els.modeRasterBtn.addEventListener('click', () => {
-    const cur = els.basemapSelect.value;
-    const next = cur === 'hybrid-vector' ? 'hybrid' : 'otm';
-    app.setBasemapMode(next);
+    app.setRenderMode('raster');
   });
 
   els.modeVectorBtn.addEventListener('click', () => {
-    const cur = els.basemapSelect.value;
-    const next = cur === 'hybrid' ? 'hybrid-vector' : 'otm-vector';
-    app.setBasemapMode(next);
+    app.setRenderMode('vector');
   });
 
   els.basemapSelect.addEventListener('change', () => {
-    app.setBasemapMode(els.basemapSelect.value);
+    app.setBaseLayer(els.basemapSelect.value);
+  });
+
+  els.overlaysToggle.addEventListener('change', () => {
+    app.setOverlaysVisible(els.overlaysToggle.checked);
   });
 
   els.vectorLangSelect.addEventListener('change', () => {
@@ -463,9 +469,21 @@ export function setupControls(app) {
     app.clearActiveRoute();
   });
 
-  // Orbit, Screenshot, Peak Markers
+  // Orbit, Flight Mode, GPS, Screenshot, Peak Markers
   els.orbitBtn.addEventListener('click', () => {
     app.toggleOrbit();
+  });
+
+  els.flightModeBtn.addEventListener('click', () => {
+    app.toggleFlightMode();
+  });
+
+  els.flightExitBtn.addEventListener('click', () => {
+    app.stopFlightMode();
+  });
+
+  els.gpsLocateBtn.addEventListener('click', () => {
+    app.toggleGpsLocation();
   });
 
   els.screenshotBtn.addEventListener('click', () => {
@@ -521,6 +539,17 @@ export function setupControls(app) {
       els.orbitBtn.classList.toggle('ctrl-btn--contour-active', isOrbiting);
       els.orbitBtn.setAttribute('aria-pressed', String(isOrbiting));
       els.orbitBtn.querySelector('span').textContent = isOrbiting ? 'Rundflug stoppen' : '3D-Rundflug';
+    },
+    syncFlightMode(isFlightMode) {
+      els.flightModeBtn.classList.toggle('ctrl-btn--contour-active', isFlightMode);
+      els.flightModeBtn.setAttribute('aria-pressed', String(isFlightMode));
+      els.flightModeBtn.querySelector('span').textContent = isFlightMode ? 'Flugmodus aktiv' : 'Flugmodus';
+      els.flightBanner.classList.toggle('hidden', !isFlightMode);
+    },
+    syncGpsState(isTracking) {
+      els.gpsLocateBtn.classList.toggle('ctrl-btn--active', isTracking);
+      els.gpsLocateBtn.setAttribute('aria-pressed', String(isTracking));
+      els.gpsLocateBtn.querySelector('span').textContent = isTracking ? 'GPS aktiv' : 'Meine Position';
     },
     syncDrawMode(isDrawing, pointCount) {
       els.drawRouteBtn.classList.toggle('ctrl-btn--contour-active', isDrawing);
