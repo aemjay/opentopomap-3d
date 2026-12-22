@@ -45,7 +45,7 @@ const hashCamera = parseCameraHash();
 const urlStyleParam = new URLSearchParams(window.location.search).get('style');
 
 const state = {
-  renderMode: urlStyleParam === 'raster' ? 'raster' : 'vector',
+  renderMode: urlStyleParam === 'vector' ? 'vector' : 'raster',
   baseLayer: 'topo',
   overlaysVisible: true,
   topoOpacity: 0.58,
