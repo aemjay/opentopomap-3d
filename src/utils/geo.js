@@ -225,6 +225,34 @@ export function densifyAndSampleRoute(coords, map, currentExaggeration, stepMete
       minEleM: Number.isFinite(minEleM) ? Math.round(minEleM) : null,
       maxEleM: Number.isFinite(maxEleM) ? Math.round(maxEleM) : null,
       hasIncompleteDem,
+      durationMin: estimateHikingTimeMinutes(totalDistM / 1000, ascentM, descentM),
     },
   };
 }
+
+/**
+ * Estimates hiking duration in minutes according to DIN 33466:
+ * - 4 km/h horizontal
+ * - 300 m/h ascent
+ * - 500 m/h descent
+ * Smaller of (horizontal, vertical) is weighted by 0.5 and added to the larger.
+ */
+export function estimateHikingTimeMinutes(distanceKm, ascentM, descentM) {
+  const horizHours = Math.max(0, distanceKm) / 4;
+  const vertHours = Math.max(0, ascentM) / 300 + Math.max(0, descentM) / 500;
+  const totalHours = Math.max(horizHours, vertHours) + Math.min(horizHours, vertHours) * 0.5;
+  return Math.round(totalHours * 60);
+}
+
+/**
+ * Formats minutes as e.g. "3:25 h" or "45 min".
+ */
+export function formatDuration(totalMinutes) {
+  if (!Number.isFinite(totalMinutes) || totalMinutes <= 0) return '—';
+  const mins = Math.round(totalMinutes);
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  if (h === 0) return `${m} min`;
+  return `${h}:${String(m).padStart(2, '0')} h`;
+}
+

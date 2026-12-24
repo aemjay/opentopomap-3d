@@ -1,5 +1,7 @@
 import { ALPINE_PRESETS } from '../data/presets.js';
 import { LIGHTING_PRESETS } from '../data/sampleTours.js';
+import { formatDuration } from '../utils/geo.js';
+import { formatTimeMinutes } from '../utils/solar.js';
 
 export function setupControls(app) {
   const els = {
@@ -22,6 +24,10 @@ export function setupControls(app) {
     topoOpacityValue: document.getElementById('topo-opacity-value'),
     vectorOptionsRow: document.getElementById('vector-options-row'),
     vectorLangSelect: document.getElementById('vector-lang-select'),
+    slopeOverlayToggle: document.getElementById('slope-overlay-toggle'),
+    slopeOptionsRow: document.getElementById('slope-options-row'),
+    slopeOpacitySlider: document.getElementById('slope-opacity-slider'),
+    slopeOpacityValue: document.getElementById('slope-opacity-value'),
     mapAttribution: document.getElementById('map-attribution'),
 
     exaggerationSlider: document.getElementById('exaggeration-slider'),
@@ -30,6 +36,9 @@ export function setupControls(app) {
     toggleGlobeBtn: document.getElementById('toggle-globe-btn'),
 
     sunPresetGroup: document.getElementById('sun-preset-group'),
+    sunDateInput: document.getElementById('sun-date-input'),
+    sunTimeSlider: document.getElementById('sun-time-slider'),
+    sunTimeValue: document.getElementById('sun-time-value'),
     sunAzimuthSlider: document.getElementById('sun-azimuth-slider'),
     sunAzimuthValue: document.getElementById('sun-azimuth-value'),
     sunAltitudeSlider: document.getElementById('sun-altitude-slider'),
@@ -48,6 +57,8 @@ export function setupControls(app) {
     screenshotBtn: document.getElementById('screenshot-btn'),
     flightModeBtn: document.getElementById('flight-mode-btn'),
     gpsLocateBtn: document.getElementById('gps-locate-btn'),
+    gpsFollowRow: document.getElementById('gps-follow-row'),
+    gpsFollowToggle: document.getElementById('gps-follow-toggle'),
 
     drawBanner: document.getElementById('draw-mode-banner'),
     drawPointCount: document.getElementById('draw-point-count'),
@@ -74,6 +85,7 @@ export function setupControls(app) {
     statDescent: document.getElementById('stat-descent'),
     statMaxEle: document.getElementById('stat-max-ele'),
     statMinEle: document.getElementById('stat-min-ele'),
+    statDuration: document.getElementById('stat-duration'),
     elevationMinimizeBtn: document.getElementById('elevation-minimize-btn'),
     elevationCloseBtn: document.getElementById('elevation-close-btn'),
   };
@@ -364,6 +376,22 @@ export function setupControls(app) {
     app.setTopoOpacity(pct / 100);
   });
 
+  // Slope angle overlay (30°–45°)
+  if (els.slopeOverlayToggle) {
+    els.slopeOverlayToggle.addEventListener('change', () => {
+      const enabled = els.slopeOverlayToggle.checked;
+      els.slopeOptionsRow?.classList.toggle('hidden', !enabled);
+      app.setSlopeOverlayVisible(enabled);
+    });
+  }
+  if (els.slopeOpacitySlider) {
+    els.slopeOpacitySlider.addEventListener('input', () => {
+      const pct = Number(els.slopeOpacitySlider.value);
+      els.slopeOpacityValue.textContent = `${pct}%`;
+      app.setSlopeOverlayOpacity(pct / 100);
+    });
+  }
+
   // Exaggeration & 3D/2D & Globe
   els.exaggerationSlider.addEventListener('input', () => {
     const val = Number.parseFloat(els.exaggerationSlider.value);
@@ -379,11 +407,44 @@ export function setupControls(app) {
     app.toggleGlobeProjection();
   });
 
-  // Lighting Presets & Hillshade Sliders
+  // Lighting Presets, Date/Time & Hillshade Sliders
   const sunButtons = Array.from(els.sunPresetGroup.querySelectorAll('.seg-btn'));
   function clearActiveSunPreset() {
     sunButtons.forEach((b) => b.classList.remove('seg-btn--active'));
   }
+
+  const now = new Date();
+  const pad2 = (n) => String(n).padStart(2, '0');
+  if (els.sunDateInput) {
+    els.sunDateInput.value = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+  }
+  if (els.sunTimeSlider && els.sunTimeValue) {
+    const nowMin = Math.round((now.getHours() * 60 + now.getMinutes()) / 15) * 15;
+    els.sunTimeSlider.value = String(Math.min(1439, nowMin));
+    els.sunTimeValue.textContent = formatTimeMinutes(nowMin);
+  }
+
+  function applyDateTimeSun() {
+    if (!els.sunDateInput?.value || !els.sunTimeSlider) return;
+    clearActiveSunPreset();
+    const mins = Number(els.sunTimeSlider.value);
+    els.sunTimeValue.textContent = formatTimeMinutes(mins);
+    const [yr, mo, dy] = els.sunDateInput.value.split('-').map(Number);
+    const hh = Math.floor(mins / 60);
+    const mm = mins % 60;
+    const targetDate = new Date(yr, (mo || 1) - 1, dy || 1, hh, mm, 0);
+    const result = app.applySunDateTime(targetDate);
+    if (result) {
+      els.sunAzimuthSlider.value = String(result.azimuth);
+      els.sunAzimuthValue.textContent = `${result.azimuth}°`;
+      const clampedAlt = Math.max(5, Math.min(85, result.altitude));
+      els.sunAltitudeSlider.value = String(clampedAlt);
+      els.sunAltitudeValue.textContent = `${result.altitude}°`;
+    }
+  }
+
+  els.sunDateInput?.addEventListener('change', applyDateTimeSun);
+  els.sunTimeSlider?.addEventListener('input', applyDateTimeSun);
 
   sunButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -485,6 +546,10 @@ export function setupControls(app) {
     app.toggleGpsLocation();
   });
 
+  els.gpsFollowToggle?.addEventListener('change', () => {
+    app.setGpsFollow(els.gpsFollowToggle.checked);
+  });
+
   els.screenshotBtn.addEventListener('click', () => {
     app.captureScreenshot();
   });
@@ -541,10 +606,14 @@ export function setupControls(app) {
       els.flightModeBtn.querySelector('span').textContent = isFlightMode ? 'Flugmodus aktiv' : 'Flugmodus';
       els.flightBanner.classList.toggle('hidden', !isFlightMode);
     },
-    syncGpsState(isTracking) {
+    syncGpsState(isTracking, isFollowing = true) {
       els.gpsLocateBtn.classList.toggle('ctrl-btn--active', isTracking);
       els.gpsLocateBtn.setAttribute('aria-pressed', String(isTracking));
       els.gpsLocateBtn.querySelector('span').textContent = isTracking ? 'GPS aktiv' : 'Meine Position';
+      els.gpsFollowRow?.classList.toggle('hidden', !isTracking);
+      if (els.gpsFollowToggle) {
+        els.gpsFollowToggle.checked = isFollowing;
+      }
     },
     syncDrawMode(isDrawing, pointCount) {
       els.drawRouteBtn.classList.toggle('ctrl-btn--contour-active', isDrawing);
@@ -585,6 +654,9 @@ export function setupControls(app) {
       els.statDescent.textContent = `−${stats.descentM} Hm`;
       els.statMaxEle.textContent = stats.maxEleM !== null ? `${stats.maxEleM} m` : '— m';
       els.statMinEle.textContent = stats.minEleM !== null ? `${stats.minEleM} m` : '— m';
+      if (els.statDuration) {
+        els.statDuration.textContent = formatDuration(stats.durationMin);
+      }
       els.elevationDrawer.classList.remove('hidden', 'is-minimized');
       els.elevationMinimizeBtn.style.transform = '';
     },

@@ -5,13 +5,6 @@ import mlcontour from 'maplibre-contour';
 import { ALPINE_PRESETS } from './data/presets.js';
 import { SAMPLE_TOURS, LIGHTING_PRESETS } from './data/sampleTours.js';
 import {
-  OTM_VECTOR_GROUND_LAYERS,
-  OTM_VECTOR_GROUND_LAYER_IDS,
-  OTM_VECTOR_OVERLAY_LAYERS,
-  OTM_VECTOR_OVERLAY_LAYER_IDS,
-  OTM_VECTOR_TRANSLATABLE_LAYERS,
-} from './data/otmVectorLayers.js';
-import {
   computeBearing,
   densifyAndSampleRoute,
   estimateSlopeDegrees,
@@ -20,6 +13,8 @@ import {
   haversineMeters,
 } from './utils/geo.js';
 import { exportToGpx, parseGpxText } from './utils/gpx.js';
+import { registerSlopeProtocol } from './utils/slopeProtocol.js';
+import { computeSunPosition, paletteForSunAltitude } from './utils/solar.js';
 import { createElevationChart } from './ui/elevationChart.js';
 import { setupControls } from './ui/controls.js';
 import { setupPrivacyAndConsent } from './ui/privacy.js';
@@ -48,6 +43,8 @@ const state = {
   renderMode: urlStyleParam === 'vector' ? 'vector' : 'raster',
   baseLayer: 'topo',
   overlaysVisible: true,
+  slopeVisible: false,
+  slopeOpacity: 0.55,
   topoOpacity: 0.58,
   vectorLang: 'de',
   exaggeration: 1.2,
@@ -80,6 +77,7 @@ const state = {
   flightLastTs: 0,
 
   isGpsTracking: false,
+  gpsFollow: true,
   gpsWatchId: null,
   gpsMarker: null,
 };
@@ -101,6 +99,8 @@ let mapAppStarted = false;
 function startMapApp() {
   if (mapAppStarted) return;
   mapAppStarted = true;
+
+  registerSlopeProtocol(maplibregl, MAPTERHORN_DEM_URL);
 
 const initialStyle = {
   version: 8,
@@ -143,6 +143,16 @@ const initialStyle = {
       encoding: 'terrarium',
       tileSize: 512,
       maxzoom: 17,
+    },
+    'slope-overlay': {
+      type: 'raster',
+      tiles: ['slope://{z}/{x}/{y}'],
+      tileSize: 512,
+      maxzoom: 16,
+    },
+    'gps-accuracy': {
+      type: 'geojson',
+      data: { type: 'FeatureCollection', features: [] },
     },
     'active-route': {
       type: 'geojson',
@@ -192,6 +202,35 @@ const initialStyle = {
         'hillshade-shadow-color': LIGHTING_PRESETS.classic.shadowColor,
         'hillshade-highlight-color': LIGHTING_PRESETS.classic.highlightColor,
         'hillshade-accent-color': LIGHTING_PRESETS.classic.accentColor,
+      },
+    },
+    {
+      id: 'slope-layer',
+      type: 'raster',
+      source: 'slope-overlay',
+      layout: { visibility: 'none' },
+      paint: {
+        'raster-opacity': state.slopeOpacity,
+        'raster-fade-duration': 150,
+      },
+    },
+    {
+      id: 'gps-accuracy-fill',
+      type: 'fill',
+      source: 'gps-accuracy',
+      paint: {
+        'fill-color': '#2563eb',
+        'fill-opacity': 0.14,
+      },
+    },
+    {
+      id: 'gps-accuracy-stroke',
+      type: 'line',
+      source: 'gps-accuracy',
+      paint: {
+        'line-color': '#2563eb',
+        'line-opacity': 0.45,
+        'line-width': 1.5,
       },
     },
     {
@@ -311,8 +350,37 @@ function hideProbe() {
   }
 }
 
-// Search Pin
+// Search Pin & GPX Waypoints
 let searchPinMarker = null;
+const gpxWaypointMarkers = [];
+
+function updateGpsAccuracyCircle(lngLat, radiusM) {
+  const src = map.getSource('gps-accuracy');
+  if (!src) return;
+  if (!lngLat || !Number.isFinite(radiusM) || radiusM <= 0) {
+    src.setData({ type: 'FeatureCollection', features: [] });
+    return;
+  }
+  const steps = 48;
+  const latRad = (lngLat[1] * Math.PI) / 180;
+  const dLat = radiusM / 111320;
+  const dLng = radiusM / (111320 * Math.max(0.15, Math.cos(latRad)));
+  const ring = [];
+  for (let i = 0; i <= steps; i++) {
+    const theta = (i / steps) * 2 * Math.PI;
+    ring.push([lngLat[0] + Math.cos(theta) * dLng, lngLat[1] + Math.sin(theta) * dLat]);
+  }
+  src.setData({
+    type: 'FeatureCollection',
+    features: [
+      {
+        type: 'Feature',
+        properties: {},
+        geometry: { type: 'Polygon', coordinates: [ring] },
+      },
+    ],
+  });
+}
 
 // Elevation Chart instance
 const elevationChart = createElevationChart({
@@ -459,58 +527,72 @@ function updateTelemetryAt(lngLat) {
 }
 
 let vectorInitialized = false;
-function ensureVectorInitialized() {
-  if (vectorInitialized) return;
-  vectorInitialized = true;
+let vectorInitPromise = null;
+let vectorLayersMod = null;
 
-  const contourDemSource = new mlcontour.DemSource({
-    url: MAPTERHORN_DEM_URL,
-    encoding: 'terrarium',
-    maxzoom: 15,
-    sparse: true,
-    worker: true,
-    cacheSize: 100,
-    timeoutMs: 10000,
-  });
-  contourDemSource.setupMaplibre(maplibregl);
+async function ensureVectorInitialized() {
+  if (vectorInitialized) return vectorLayersMod;
+  if (vectorInitPromise) return vectorInitPromise;
 
-  map.setGlyphs('https://fonts.undpgeohub.org/fonts/{fontstack}/{range}.pbf');
-  map.setSprite('https://opentopomap.org/vector/otm_sprite');
+  vectorInitPromise = (async () => {
+    const mod = await import('./data/otmVectorLayers.js');
+    vectorLayersMod = mod;
 
-  map.addSource('opentopomap-vector', {
-    type: 'vector',
-    tiles: ['https://opentopomap.org/otm/{z}/{x}/{y}.pbf'],
-    maxzoom: 14,
-  });
+    const contourDemSource = new mlcontour.DemSource({
+      url: MAPTERHORN_DEM_URL,
+      encoding: 'terrarium',
+      maxzoom: 15,
+      sparse: true,
+      worker: true,
+      cacheSize: 100,
+      timeoutMs: 10000,
+    });
+    contourDemSource.setupMaplibre(maplibregl);
 
-  map.addSource('contour-source', {
-    type: 'vector',
-    tiles: [
-      contourDemSource.contourProtocolUrl({
-        multiplier: 1,
-        thresholds: {
-          11: [100, 500],
-          12: [50, 250],
-          13: [25, 100],
-          14: [20, 100],
-          15: [10, 50],
-        },
-        contourLayer: 'contours',
-        elevationKey: 'ele',
-        levelKey: 'level',
-        extent: 4096,
-        buffer: 1,
-      }),
-    ],
-    maxzoom: 15,
-  });
+    map.setGlyphs('https://fonts.undpgeohub.org/fonts/{fontstack}/{range}.pbf');
+    map.setSprite('https://opentopomap.org/vector/otm_sprite');
 
-  for (const layer of OTM_VECTOR_GROUND_LAYERS) {
-    map.addLayer(layer, 'satellite-layer');
-  }
-  for (const layer of OTM_VECTOR_OVERLAY_LAYERS) {
-    map.addLayer(layer, 'route-casing');
-  }
+    map.addSource('opentopomap-vector', {
+      type: 'vector',
+      tiles: ['https://opentopomap.org/otm/{z}/{x}/{y}.pbf'],
+      maxzoom: 14,
+    });
+
+    map.addSource('contour-source', {
+      type: 'vector',
+      tiles: [
+        contourDemSource.contourProtocolUrl({
+          multiplier: 1,
+          thresholds: {
+            11: [100, 500],
+            12: [50, 250],
+            13: [25, 100],
+            14: [20, 100],
+            15: [10, 50],
+          },
+          contourLayer: 'contours',
+          elevationKey: 'ele',
+          levelKey: 'level',
+          extent: 4096,
+          buffer: 1,
+        }),
+      ],
+      maxzoom: 15,
+    });
+
+    for (const layer of mod.OTM_VECTOR_GROUND_LAYERS) {
+      map.addLayer(layer, 'satellite-layer');
+    }
+    const overlayBefore = map.getLayer('slope-layer') ? 'slope-layer' : 'route-casing';
+    for (const layer of mod.OTM_VECTOR_OVERLAY_LAYERS) {
+      map.addLayer(layer, overlayBefore);
+    }
+
+    vectorInitialized = true;
+    return mod;
+  })();
+
+  return vectorInitPromise;
 }
 
 const appApi = {
@@ -598,23 +680,20 @@ const appApi = {
       }
     };
     const setGroupVis = (ids, visible) => {
-      if (!vectorInitialized && !visible) return;
+      if (!vectorInitialized || !ids) return;
       for (const id of ids) vis(id, visible);
     };
 
     const isVector = state.renderMode === 'vector';
-    const isHybrid = state.baseLayer === 'satellite' || state.baseLayer === 'osm';
-
-    if (isVector) {
-      ensureVectorInitialized();
-    }
 
     vis('satellite-layer', state.baseLayer === 'satellite');
     vis('osm-layer', state.baseLayer === 'osm');
 
     if (!isVector) {
-      setGroupVis(OTM_VECTOR_GROUND_LAYER_IDS, false);
-      setGroupVis(OTM_VECTOR_OVERLAY_LAYER_IDS, false);
+      if (vectorLayersMod) {
+        setGroupVis(vectorLayersMod.OTM_VECTOR_GROUND_LAYER_IDS, false);
+        setGroupVis(vectorLayersMod.OTM_VECTOR_OVERLAY_LAYER_IDS, false);
+      }
 
       if (state.baseLayer === 'topo') {
         vis('otm-layer', true);
@@ -625,8 +704,20 @@ const appApi = {
       }
     } else {
       vis('otm-layer', false);
-      setGroupVis(OTM_VECTOR_GROUND_LAYER_IDS, state.baseLayer === 'topo');
-      setGroupVis(OTM_VECTOR_OVERLAY_LAYER_IDS, state.overlaysVisible);
+      if (!vectorInitialized) {
+        ensureVectorInitialized()
+          .then(() => {
+            if (state.renderMode === 'vector') {
+              this.applyBasemapState();
+            }
+          })
+          .catch(() => {
+            showToast('Vektorkarten-Daten konnten nicht geladen werden.', true);
+          });
+        return;
+      }
+      setGroupVis(vectorLayersMod.OTM_VECTOR_GROUND_LAYER_IDS, state.baseLayer === 'topo');
+      setGroupVis(vectorLayersMod.OTM_VECTOR_OVERLAY_LAYER_IDS, state.overlaysVisible);
       this.setVectorLanguage(state.vectorLang);
     }
   },
@@ -646,9 +737,25 @@ const appApi = {
     this.applyBasemapState();
   },
 
+  setSlopeOverlayVisible(visible) {
+    state.slopeVisible = visible;
+    if (map.getLayer('slope-layer')) {
+      map.setLayoutProperty('slope-layer', 'visibility', visible ? 'visible' : 'none');
+      map.setPaintProperty('slope-layer', 'raster-opacity', state.slopeOpacity);
+    }
+  },
+
+  setSlopeOverlayOpacity(opacity) {
+    state.slopeOpacity = opacity;
+    if (map.getLayer('slope-layer')) {
+      map.setPaintProperty('slope-layer', 'raster-opacity', opacity);
+    }
+  },
+
   setVectorLanguage(lang) {
     state.vectorLang = lang;
-    for (const { id, defaultTextField } of OTM_VECTOR_TRANSLATABLE_LAYERS) {
+    if (!vectorLayersMod) return;
+    for (const { id, defaultTextField } of vectorLayersMod.OTM_VECTOR_TRANSLATABLE_LAYERS) {
       if (!map.getLayer(id)) continue;
       if (lang === 'nn') {
         map.setLayoutProperty(id, 'text-field', defaultTextField);
@@ -744,6 +851,35 @@ const appApi = {
     }
   },
 
+  applySunDateTime(date) {
+    const center = map.getCenter();
+    const { azimuth, altitude } = computeSunPosition(date, center.lat, center.lng);
+    const clampedAlt = Math.max(2, Math.min(88, altitude));
+    state.sunAzimuth = azimuth;
+    state.sunAltitude = clampedAlt;
+    const p = paletteForSunAltitude(altitude);
+
+    if (map.getLayer('terrain-hillshade')) {
+      map.setPaintProperty('terrain-hillshade', 'hillshade-illumination-direction', azimuth);
+      map.setPaintProperty('terrain-hillshade', 'hillshade-illumination-altitude', clampedAlt);
+      map.setPaintProperty('terrain-hillshade', 'hillshade-highlight-color', p.highlightColor);
+      map.setPaintProperty('terrain-hillshade', 'hillshade-shadow-color', p.shadowColor);
+      map.setPaintProperty('terrain-hillshade', 'hillshade-accent-color', p.accentColor);
+    }
+
+    map.setSky({
+      'sky-color': p.skyColor,
+      'horizon-color': p.horizonColor,
+      'fog-color': p.fogColor,
+      'fog-ground-blend': 0.65,
+      'horizon-fog-blend': 0.82,
+      'sky-horizon-blend': 0.85,
+      'atmosphere-blend': 0.85,
+    });
+
+    return { azimuth, altitude };
+  },
+
   loadSampleTour(tourId) {
     const tour = SAMPLE_TOURS[tourId];
     if (!tour) return;
@@ -814,10 +950,26 @@ const appApi = {
 
   importGpx(xmlText, fallbackName) {
     stopActiveAnimations();
-    const { title, coordinates } = parseGpxText(xmlText, fallbackName);
+    const { title, coordinates, waypoints } = parseGpxText(xmlText, fallbackName);
+    this.clearGpxWaypoints();
+    if (Array.isArray(waypoints) && waypoints.length > 0) {
+      for (const wpt of waypoints) {
+        const el = document.createElement('div');
+        el.className = 'gpx-wpt-marker';
+        el.title = [wpt.name, wpt.ele !== null ? `${Math.round(wpt.ele)} m` : '', wpt.desc].filter(Boolean).join(' · ') || 'Wegpunkt';
+        const marker = new maplibregl.Marker({ element: el }).setLngLat([wpt.lng, wpt.lat]).addTo(map);
+        gpxWaypointMarkers.push(marker);
+      }
+    }
     fitCameraToCoords(coordinates);
     recomputeAndDisplayRoute(title, coordinates);
-    showToast(`GPX geladen: ${title}`);
+    const wptNote = waypoints?.length ? ` (${waypoints.length} Wegpunkte)` : '';
+    showToast(`GPX geladen: ${title}${wptNote}`);
+  },
+
+  clearGpxWaypoints() {
+    for (const m of gpxWaypointMarkers) m.remove();
+    gpxWaypointMarkers.length = 0;
   },
 
   exportActiveRoute() {
@@ -828,6 +980,7 @@ const appApi = {
 
   clearActiveRoute() {
     stopFlyover();
+    this.clearGpxWaypoints();
     state.drawnCoords = [];
     state.activeRouteName = '';
     state.activeRawCoords = [];
@@ -947,6 +1100,11 @@ const appApi = {
     state.flightRafId = requestAnimationFrame(step);
   },
 
+  setGpsFollow(follow) {
+    state.gpsFollow = follow;
+    controls.syncGpsState(state.isGpsTracking, state.gpsFollow);
+  },
+
   toggleGpsLocation() {
     if (state.isGpsTracking) {
       if (state.gpsWatchId !== null) {
@@ -957,8 +1115,9 @@ const appApi = {
         state.gpsMarker.remove();
         state.gpsMarker = null;
       }
+      updateGpsAccuracyCircle(null, 0);
       state.isGpsTracking = false;
-      controls.syncGpsState(false);
+      controls.syncGpsState(false, state.gpsFollow);
       showToast('GPS-Ortung beendet');
       return;
     }
@@ -969,12 +1128,15 @@ const appApi = {
     }
 
     state.isGpsTracking = true;
-    controls.syncGpsState(true);
+    state.gpsFollow = true;
+    controls.syncGpsState(true, true);
     let firstFix = true;
 
     state.gpsWatchId = navigator.geolocation.watchPosition(
       (pos) => {
         const lngLat = [pos.coords.longitude, pos.coords.latitude];
+        const accuracyM = Number.isFinite(pos.coords.accuracy) ? Math.min(2000, pos.coords.accuracy) : 0;
+
         if (!state.gpsMarker) {
           const el = document.createElement('div');
           el.className = 'gps-user-marker';
@@ -983,6 +1145,7 @@ const appApi = {
         } else {
           state.gpsMarker.setLngLat(lngLat);
         }
+        updateGpsAccuracyCircle(lngLat, accuracyM);
 
         if (firstFix) {
           firstFix = false;
@@ -993,7 +1156,9 @@ const appApi = {
             duration: 1200,
             essential: true,
           });
-          showToast('GPS-Position gefunden');
+          showToast(accuracyM ? `GPS-Position gefunden (±${Math.round(accuracyM)} m)` : 'GPS-Position gefunden');
+        } else if (state.gpsFollow) {
+          map.easeTo({ center: lngLat, duration: 600 });
         }
       },
       () => {
@@ -1001,8 +1166,9 @@ const appApi = {
           navigator.geolocation.clearWatch(state.gpsWatchId);
           state.gpsWatchId = null;
         }
+        updateGpsAccuracyCircle(null, 0);
         state.isGpsTracking = false;
-        controls.syncGpsState(false);
+        controls.syncGpsState(false, state.gpsFollow);
         showToast('GPS-Position konnte nicht ermittelt werden.', true);
       },
       { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 },
@@ -1148,10 +1314,40 @@ window.addEventListener('resize', syncViewportHeight, { passive: true });
 window.visualViewport?.addEventListener('resize', syncViewportHeight, { passive: true });
 window.visualViewport?.addEventListener('scroll', syncViewportHeight, { passive: true });
 
-// Stop orbit/flyover immediately on manual pointer or wheel interaction
+// Stop orbit/flyover (and pause GPS follow) immediately on manual pointer or wheel interaction
 const mapCanvasContainer = map.getCanvasContainer();
 ['mousedown', 'touchstart', 'wheel'].forEach((evtName) => {
-  mapCanvasContainer.addEventListener(evtName, stopActiveAnimations, { passive: true });
+  mapCanvasContainer.addEventListener(
+    evtName,
+    () => {
+      stopActiveAnimations();
+      if (state.isGpsTracking && state.gpsFollow) {
+        state.gpsFollow = false;
+        controls.syncGpsState(true, false);
+      }
+    },
+    { passive: true },
+  );
+});
+
+// Drag & Drop GPX files directly onto the 3D map
+mapCanvasContainer.addEventListener('dragover', (e) => {
+  e.preventDefault();
+});
+mapCanvasContainer.addEventListener('drop', async (e) => {
+  e.preventDefault();
+  const file = e.dataTransfer?.files?.[0];
+  if (!file) return;
+  if (!file.name.toLowerCase().endsWith('.gpx') && !file.type.includes('xml') && !file.type.includes('gpx')) {
+    showToast('Bitte eine .gpx-Datei auf die Karte ziehen.', true);
+    return;
+  }
+  try {
+    const text = await file.text();
+    appApi.importGpx(text, file.name.replace(/\.gpx$/i, ''));
+  } catch (err) {
+    showToast(err?.message || 'GPX-Datei konnte nicht gelesen werden.', true);
+  }
 });
 
 let veilHidden = false;

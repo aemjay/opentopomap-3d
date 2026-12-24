@@ -44,9 +44,29 @@ export function parseGpxText(xmlText, fallbackName = 'GPX-Tour') {
   const nameEl = doc.querySelector('trk > name, rte > name, metadata > name');
   const title = nameEl?.textContent?.trim() || fallbackName;
 
+  const wptNodes = Array.from(doc.getElementsByTagName('wpt'));
+  const waypoints = [];
+  for (const wpt of wptNodes) {
+    const lat = Number.parseFloat(wpt.getAttribute('lat') || '');
+    const lon = Number.parseFloat(wpt.getAttribute('lon') || '');
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+    const eleEl = wpt.getElementsByTagName('ele')[0];
+    const ele = eleEl ? Number.parseFloat(eleEl.textContent || '') : NaN;
+    const wptName = wpt.getElementsByTagName('name')[0]?.textContent?.trim() || '';
+    const wptDesc = wpt.getElementsByTagName('desc')[0]?.textContent?.trim() || '';
+    waypoints.push({
+      lng: lon,
+      lat,
+      ele: Number.isFinite(ele) ? ele : null,
+      name: wptName,
+      desc: wptDesc,
+    });
+  }
+
   return {
     title,
     coordinates,
+    waypoints,
   };
 }
 

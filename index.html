@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>OpenTopoMap 3D — Interaktiver Topographischer 3D-Geländeviewer</title>
   <meta name="description" content="Erkunde OpenTopoMap-Karten in echtem 3D mit hochauflösenden Mapterhorn-Höhendaten, dynamischer Sonnenschummerung, Hybrid-Luftbild, Gipfelsuche und interaktivem GPX-Höhenprofil." />
+  <meta name="theme-color" content="#256448" />
+  <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect width='24' height='24' rx='6' fill='%23256448'/%3E%3Cpath d='M4 18L10 8L14 14L17 10L20 18H4Z' stroke='white' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="/src/styles/tokens.css" />
   <link rel="stylesheet" href="/src/styles/layout.css" />
@@ -230,6 +232,26 @@
 
           <div class="field-group">
             <div class="slider-header">
+              <label for="sun-date-input" class="field-label">Datum &amp; Uhrzeit</label>
+              <output id="sun-time-value" class="mono-value">12:00</output>
+            </div>
+            <div class="sun-datetime-row">
+              <input id="sun-date-input" type="date" class="select-input sun-date-input" aria-label="Datum für Sonnenstand" />
+              <input
+                id="sun-time-slider"
+                type="range"
+                min="0"
+                max="1439"
+                step="15"
+                value="720"
+                class="range-slider"
+                aria-label="Uhrzeit für Sonnenstand"
+              />
+            </div>
+          </div>
+
+          <div class="field-group">
+            <div class="slider-header">
               <label for="sun-azimuth-slider" class="field-label">Sonnen-Azimut</label>
               <output id="sun-azimuth-value" class="mono-value">315°</output>
             </div>
@@ -358,6 +380,11 @@
               <span>Meine Position</span>
             </button>
           </div>
+
+          <label id="gps-follow-row" class="checkbox-row hidden">
+            <input id="gps-follow-toggle" type="checkbox" checked />
+            <span>Karte GPS-Position folgen lassen</span>
+          </label>
         </section>
       </div>
     </aside>
@@ -482,6 +509,10 @@
           <div class="stat-chip stat-chip--hide-sm">
             <span class="stat-label">Tiefpunkt</span>
             <output id="stat-min-ele" class="stat-val">— m</output>
+          </div>
+          <div class="stat-chip stat-chip--hide-sm">
+            <span class="stat-label">Gehzeit</span>
+            <output id="stat-duration" class="stat-val">—</output>
           </div>
         </div>
 

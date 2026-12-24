@@ -32,6 +32,7 @@ const MIME_TYPES = {
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
   '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.woff2': 'font/woff2',
   '.ico': 'image/x-icon',
   '.map': 'application/json; charset=utf-8',
@@ -176,6 +177,7 @@ function serveStaticFile(req, res, pathname) {
     'Content-Type': contentType,
     'Cache-Control': cacheControl,
     'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
   };
 
   if (gzipped !== null) {
