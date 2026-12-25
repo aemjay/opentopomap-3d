@@ -9,15 +9,71 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const distDir = path.resolve(__dirname, 'dist');
 
-function computeBuildVersion() {
+function sha256Hex(buffer) {
+  return crypto.createHash('sha256').update(buffer).digest('hex');
+}
+
+function collectDistFiles(dir, baseDir = dir, result = []) {
+  if (!fs.existsSync(dir)) return result;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const fullPath = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      collectDistFiles(fullPath, baseDir, result);
+    } else if (entry.isFile() && !entry.name.endsWith('.map')) {
+      const rel = path.relative(baseDir, fullPath).split(path.sep).join('/');
+      result.push({ rel, fullPath });
+    }
+  }
+  return result;
+}
+
+function computeBuildManifest() {
   try {
-    const html = fs.readFileSync(path.join(distDir, 'index.html'));
-    return crypto.createHash('sha256').update(html).digest('hex').slice(0, 12);
+    const entries = collectDistFiles(distDir).sort((a, b) => a.rel.localeCompare(b.rel));
+    if (entries.length === 0) {
+      return {
+        version: 'dev',
+        checksum: '',
+        algorithm: 'SHA-256',
+        buildTime: new Date().toISOString(),
+        files: {},
+      };
+    }
+
+    const files = {};
+    let latestMtimeMs = 0;
+    const canonicalLines = [];
+
+    for (const { rel, fullPath } of entries) {
+      const buf = fs.readFileSync(fullPath);
+      const hash = sha256Hex(buf);
+      files[rel] = hash;
+      canonicalLines.push(`${rel}:${hash}`);
+      const mtimeMs = fs.statSync(fullPath).mtimeMs;
+      if (mtimeMs > latestMtimeMs) latestMtimeMs = mtimeMs;
+    }
+
+    const checksum = sha256Hex(Buffer.from(canonicalLines.join('\n'), 'utf8'));
+    return {
+      version: checksum.slice(0, 12),
+      checksum,
+      algorithm: 'SHA-256',
+      buildTime: new Date(latestMtimeMs || Date.now()).toISOString(),
+      files,
+    };
   } catch {
-    return 'dev';
+    return {
+      version: 'dev',
+      checksum: '',
+      algorithm: 'SHA-256',
+      buildTime: new Date().toISOString(),
+      files: {},
+    };
   }
 }
-const BUILD_VERSION = computeBuildVersion();
+
+const BUILD_MANIFEST = computeBuildManifest();
+const BUILD_VERSION = BUILD_MANIFEST.version;
 
 const port = Number(process.env.PORT) || 8080;
 const host = process.env.K_SERVICE ? '0.0.0.0' : '127.0.0.1';
@@ -49,8 +105,9 @@ function getCachedStaticAsset(filePath) {
   }
   const raw = fs.readFileSync(filePath);
   const ext = path.extname(filePath).toLowerCase();
+  const sha256 = sha256Hex(raw);
   const gzipped = COMPRESSIBLE_EXTS.has(ext) ? zlib.gzipSync(raw, { level: 6 }) : null;
-  const entry = { raw, gzipped, ext };
+  const entry = { raw, gzipped, ext, sha256 };
   if (staticBufferCache.size < 200) {
     staticBufferCache.set(filePath, entry);
   }
@@ -160,7 +217,7 @@ function serveStaticFile(req, res, pathname) {
     return;
   }
 
-  const { raw, gzipped, ext } = getCachedStaticAsset(targetPath);
+  const { raw, gzipped, ext, sha256 } = getCachedStaticAsset(targetPath);
   const contentType = MIME_TYPES[ext] || 'application/octet-stream';
   const isImmutableAsset = targetPath.startsWith(path.join(distDir, 'assets') + path.sep);
   const cacheControl =
@@ -178,6 +235,7 @@ function serveStaticFile(req, res, pathname) {
     'Cache-Control': cacheControl,
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'X-Content-SHA256': sha256,
   };
 
   if (gzipped !== null) {
@@ -206,7 +264,11 @@ const server = http.createServer((req, res) => {
   }
 
   if (requestUrl.pathname === '/api/version') {
-    sendJson(res, 200, { version: BUILD_VERSION }, { 'Cache-Control': 'no-store' });
+    sendJson(res, 200, BUILD_MANIFEST, {
+      'Cache-Control': 'no-store',
+      'X-Build-Version': BUILD_VERSION,
+      'X-Build-Checksum': BUILD_MANIFEST.checksum,
+    });
     return;
   }
 
