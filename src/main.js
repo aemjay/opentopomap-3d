@@ -440,29 +440,45 @@ function updateDrawWaypointsGeoJson() {
   });
 }
 
-function recomputeAndDisplayRoute(name, rawCoords) {
-  state.activeRouteName = name;
-  state.activeRawCoords = rawCoords;
+function clearRouteProfile() {
+  state.activeRouteName = '';
+  state.activeRawCoords = [];
+  state.activeSampledPoints = [];
+  state.activeRouteStats = null;
+  updateRouteGeoJson([]);
+  hideProbe();
+  controls.hideElevationDrawer();
+  controls.syncRouteActions(false);
+}
 
-  updateRouteGeoJson(rawCoords);
-
+function sampleActiveProfile(openDrawer) {
   const effectiveExag = state.terrainEnabled ? state.exaggeration : 0;
-  const { points, stats } = densifyAndSampleRoute(rawCoords, map, effectiveExag, 60);
+  const { points, stats } = densifyAndSampleRoute(state.activeRawCoords, map, effectiveExag, 60);
   state.activeSampledPoints = points;
   state.activeRouteStats = stats;
-
   controls.syncRouteActions(points.length >= 2);
-  controls.showElevationDrawer(name, stats);
+  controls.showElevationDrawer(state.activeRouteName, stats, openDrawer);
   elevationChart.setData(points, stats);
+}
 
-  // If DEM tiles were still streaming after camera flight, resample automatically when idle
-  if (stats.hasIncompleteDem) {
-    map.once('idle', () => {
-      if (state.activeRawCoords === rawCoords && rawCoords.length >= 2) {
-        recomputeAndDisplayRoute(name, rawCoords);
-      }
-    });
-  }
+// Retry once after tile loading. Updating the route source here would trigger another idle cycle.
+function refreshProfileWhenIdle() {
+  const initial = state.activeRouteStats;
+  if (!initial || !state.terrainEnabled || state.exaggeration <= 0) return;
+  map.once('idle', () => {
+    if (state.terrainEnabled && state.exaggeration > 0 && state.activeRouteStats === initial
+        && state.activeRawCoords.length >= 2) {
+      sampleActiveProfile(false);
+    }
+  });
+}
+
+function recomputeAndDisplayRoute(name, rawCoords, { afterFlight = false } = {}) {
+  state.activeRouteName = name;
+  state.activeRawCoords = rawCoords;
+  updateRouteGeoJson(rawCoords);
+  sampleActiveProfile(true);
+  if (afterFlight || state.activeRouteStats.hasIncompleteDem) refreshProfileWhenIdle();
 }
 
 function fitCameraToCoords(coords) {
@@ -785,6 +801,7 @@ const appApi = {
     state.terrainEnabled = !state.terrainEnabled;
     if (state.terrainEnabled) {
       map.setTerrain({ source: 'terrain-dem', exaggeration: state.exaggeration });
+      if (state.activeRouteStats?.hasIncompleteDem) refreshProfileWhenIdle();
       if (map.getPitch() < 20) {
         map.easeTo({ pitch: 60, duration: 550 });
       }
@@ -900,12 +917,7 @@ const appApi = {
       duration: 1200,
     });
 
-    recomputeAndDisplayRoute(tour.name, tour.coordinates);
-    map.once('idle', () => {
-      if (state.activeRouteName === tour.name) {
-        recomputeAndDisplayRoute(tour.name, tour.coordinates);
-      }
-    });
+    recomputeAndDisplayRoute(tour.name, tour.coordinates, { afterFlight: true });
   },
 
   toggleDrawMode() {
@@ -931,9 +943,7 @@ const appApi = {
     if (state.drawnCoords.length >= 2) {
       recomputeAndDisplayRoute('Gezeichnete Route', state.drawnCoords);
     } else {
-      updateRouteGeoJson([]);
-      controls.hideElevationDrawer();
-      controls.syncRouteActions(false);
+      clearRouteProfile();
     }
   },
 
@@ -982,15 +992,8 @@ const appApi = {
     stopFlyover();
     this.clearGpxWaypoints();
     state.drawnCoords = [];
-    state.activeRouteName = '';
-    state.activeRawCoords = [];
-    state.activeSampledPoints = [];
-    state.activeRouteStats = null;
-    updateRouteGeoJson([]);
+    clearRouteProfile();
     updateDrawWaypointsGeoJson();
-    hideProbe();
-    controls.hideElevationDrawer();
-    controls.syncRouteActions(false);
     controls.syncDrawMode(false, 0);
   },
 
