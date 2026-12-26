@@ -20,8 +20,11 @@ Interaktiver **3D-Geländeviewer für OpenTopoMap** auf Basis von **MapLibre GL 
 Voraussetzung: Node.js `>= 22`
 
 ```bash
-# Abhängigkeiten installieren
-npm install
+# Abhängigkeiten aus package-lock.json installieren
+npm ci
+
+# Berechnungen ohne Browser und Kartenabrufe prüfen
+npm test
 
 # Lokaler Entwicklungsserver (http://localhost:5173)
 npm run dev
