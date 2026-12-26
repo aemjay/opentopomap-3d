@@ -91,13 +91,10 @@ export function formatCoords(lngLat, mode = 'decimal') {
 }
 
 function formatDmsPart(absDeg, dir) {
-  const deg = Math.floor(absDeg);
-  const minFloat = (absDeg - deg) * 60;
-  const min = Math.floor(minFloat);
-  const sec = Math.round((minFloat - min) * 60);
-  if (sec === 60) {
-    return `${deg}°${String(min + 1).padStart(2, '0')}′00″${dir}`;
-  }
+  const totalSeconds = Math.round(absDeg * 3600);
+  const deg = Math.floor(totalSeconds / 3600);
+  const min = Math.floor((totalSeconds % 3600) / 60);
+  const sec = totalSeconds % 60;
   return `${deg}°${String(min).padStart(2, '0')}′${String(sec).padStart(2, '0')}″${dir}`;
 }
 
@@ -132,19 +129,22 @@ export function densifyAndSampleRoute(coords, map, currentExaggeration, stepMete
     const startHasEle = typeof start[2] === 'number' && Number.isFinite(start[2]);
     const endHasEle = typeof end[2] === 'number' && Number.isFinite(end[2]);
 
+    // Each segment includes its start only. Append the final endpoint once below.
     for (let s = 0; s < steps; s++) {
-      if (i > 0 && s === 0) continue;
       const t = s / steps;
       const lng = start[0] + (end[0] - start[0]) * t;
       const lat = start[1] + (end[1] - start[1]) * t;
       let ele = null;
-      if (startHasEle && endHasEle) {
+      const fromGpx = startHasEle && (s === 0 || endHasEle);
+      if (s === 0 && startHasEle) {
+        ele = start[2];
+      } else if (startHasEle && endHasEle) {
         ele = start[2] + (end[2] - start[2]) * t;
       } else {
         ele = getTrueElevation(map, [lng, lat], currentExaggeration);
         if (ele === null) hasIncompleteDem = true;
       }
-      sampled.push({ lng, lat, ele, fromGpx: startHasEle && endHasEle });
+      sampled.push({ lng, lat, ele, fromGpx });
     }
   }
 

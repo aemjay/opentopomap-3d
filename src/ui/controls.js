@@ -647,7 +647,7 @@ export function setupControls(app) {
         els.hudCoords.textContent = coordsText;
       }
     },
-    showElevationDrawer(title, stats) {
+    showElevationDrawer(title, stats, openDrawer = true) {
       els.elevationTitle.textContent = title || 'Aktive Route';
       els.statDistance.textContent = `${stats.distanceKm.toFixed(2)} km`;
       els.statAscent.textContent = `+${stats.ascentM} Hm`;
@@ -657,8 +657,10 @@ export function setupControls(app) {
       if (els.statDuration) {
         els.statDuration.textContent = formatDuration(stats.durationMin);
       }
-      els.elevationDrawer.classList.remove('hidden', 'is-minimized');
-      els.elevationMinimizeBtn.style.transform = '';
+      if (openDrawer) {
+        els.elevationDrawer.classList.remove('hidden', 'is-minimized');
+        els.elevationMinimizeBtn.style.transform = '';
+      }
     },
     hideElevationDrawer() {
       els.elevationDrawer.classList.add('hidden');
